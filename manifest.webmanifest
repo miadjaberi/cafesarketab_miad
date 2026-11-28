@@ -1,5 +1,5 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "کافه سرکتاب میعاد",
   "short_name": "کافه میعاد",
   "description": "آموزش، محتوا و فروش محصولات کافه سرکتاب میعاد",
@@ -11,7 +11,11 @@
   "orientation": "portrait-primary",
   "background_color": "#070B14",
   "theme_color": "#070B14",
-  "categories": ["education", "shopping", "lifestyle"],
+  "categories": [
+    "education",
+    "shopping",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "https://evxxvnlwtbaqpjbjaxdk.supabase.co/storage/v1/object/public/public-assets/app-media/pwa/icon-192.png",
