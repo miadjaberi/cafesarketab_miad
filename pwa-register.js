@@ -1,25 +1,39 @@
-/* pwa-register.js — Online Only: no Service Worker and no offline cache. */
+/* pwa-register.js — Online Only PWA registration; no offline cache. */
 (function () {
   'use strict';
-  if (window.__KAFE_PWA_ONLINE_ONLY_V1__) return;
-  window.__KAFE_PWA_ONLINE_ONLY_V1__ = true;
 
-  // Remove any older worker registered specifically for this app path.
-  if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
-    var appScope = new URL('./', window.location.href).href;
-    navigator.serviceWorker.getRegistrations().then(function (registrations) {
-      registrations.forEach(function (registration) {
-        if (registration.scope === appScope || registration.scope.indexOf(appScope) === 0) {
-          registration.unregister();
-        }
-      });
-    }).catch(function () {});
+  // Keep the manifest and worker scoped to this GitHub Pages repository path.
+  var manifest = document.querySelector('link[rel="manifest"]');
+  if (!manifest) {
+    manifest = document.createElement('link');
+    manifest.rel = 'manifest';
+    manifest.href = new URL('./manifest.webmanifest', window.location.href).href;
+    document.head.appendChild(manifest);
   }
 
-  if (!document.querySelector('link[rel="manifest"]')) {
-    var link = document.createElement('link');
-    link.rel = 'manifest';
-    link.href = './manifest.webmanifest';
-    document.head.appendChild(link);
+  if (!('serviceWorker' in navigator)) {
+    console.warn('[Kafe PWA] Service workers are not supported in this browser.');
+    return;
+  }
+
+  function registerOnlineOnlyWorker() {
+    var workerUrl = new URL('./sw.js', window.location.href);
+    var appScope = new URL('./', window.location.href);
+
+    navigator.serviceWorker.register(workerUrl.href, {
+      scope: appScope.pathname,
+      updateViaCache: 'none'
+    }).then(function (registration) {
+      registration.update().catch(function () {});
+      console.log('[Kafe PWA] Online-only service worker registered:', registration.scope);
+    }).catch(function (error) {
+      console.error('[Kafe PWA] Service worker registration failed:', error);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', registerOnlineOnlyWorker, { once: true });
+  } else {
+    registerOnlineOnlyWorker();
   }
 })();
