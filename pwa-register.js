@@ -1,11 +1,21 @@
-/* pwa-register.js — آنلاین؛ عمداً هیچ Service Worker ثبت یا فعال نمی‌کند.
- * manifest در index.html تعریف شده است. وابستگی‌های تاریخیِ ناموجود بارگذاری نمی‌شوند.
- */
+/* pwa-register.js — Online Only: no Service Worker and no offline cache. */
 (function () {
   'use strict';
   if (window.__KAFE_PWA_ONLINE_ONLY_V1__) return;
   window.__KAFE_PWA_ONLINE_ONLY_V1__ = true;
-  // Manifest فقط برای فراداده نصب باقی می‌ماند؛ هیچ worker یا cache آفلاینی ساخته نمی‌شود.
+
+  // Remove any older worker registered specifically for this app path.
+  if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+    var appScope = new URL('./', window.location.href).href;
+    navigator.serviceWorker.getRegistrations().then(function (registrations) {
+      registrations.forEach(function (registration) {
+        if (registration.scope === appScope || registration.scope.indexOf(appScope) === 0) {
+          registration.unregister();
+        }
+      });
+    }).catch(function () {});
+  }
+
   if (!document.querySelector('link[rel="manifest"]')) {
     var link = document.createElement('link');
     link.rel = 'manifest';
