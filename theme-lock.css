@@ -828,7 +828,7 @@ header {
 
 /* MODAL INNER WINDOW RESTORE — reference layout approved 2026-11-29 */
 /* فقط پنجره‌های داخلی ابزارها؛ منطق، HTML، شناسه‌ها و مودال جزئیات محصول دست‌نخورده‌اند. */
-.modal-glass {
+.modal-glass:not(#productDetailModal) {
   align-items: center !important;
   justify-content: center !important;
   padding: 16px !important;
@@ -950,7 +950,7 @@ header {
   border-radius: 10px !important;
 }
 @media (max-width: 480px) {
-  .modal-glass {
+  .modal-glass:not(#productDetailModal) {
     padding: 12px !important;
   }
   .modal-glass:not(#productDetailModal) > .modal-glass-content {
