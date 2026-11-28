@@ -958,28 +958,12 @@
     locked = true;
     ensureOverlay().style.display = 'flex';
     try { document.documentElement.classList.add('kafe-online-only-locked'); } catch (e) {}
-    try {
-      Array.prototype.forEach.call(document.body.children, function (node) {
-        if (node !== overlay && node.nodeType === 1) {
-          node.inert = true;
-          node.setAttribute('aria-hidden', 'true');
-        }
-      });
-    } catch (e) {}
   }
 
   function unlock() {
     locked = false;
     if (overlay) overlay.style.display = 'none';
     try { document.documentElement.classList.remove('kafe-online-only-locked'); } catch (e) {}
-    try {
-      Array.prototype.forEach.call(document.body.children, function (node) {
-        if (node !== overlay && node.nodeType === 1) {
-          node.inert = false;
-          if (node.getAttribute('aria-hidden') === 'true') node.removeAttribute('aria-hidden');
-        }
-      });
-    } catch (e) {}
   }
 
   function checkOnline() {
