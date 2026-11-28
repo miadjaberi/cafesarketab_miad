@@ -661,7 +661,8 @@ header {
   box-shadow: 0 6px 22px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.07) !important;
 }
 
-/* ===== RESTORE ORIGINAL MODAL WINDOW THEME FROM backup/production-v1.0 ===== */
+/* ===== RESTORED ORIGINAL THEME RULES FROM backup/production-v1.0 ===== */
+/* CAFE MIAD THEME LOCK — RC24
    Final visual layer. Scope is limited to theme consistency; no application logic is changed. */
 :root {
   --cafe-bg: #070B14;
@@ -780,3 +781,47 @@ header {
   color: var(--cafe-muted) !important;
   -webkit-text-fill-color: var(--cafe-muted) !important;
 }
+
+/* The shop's real page ID is pageShop; preserve its dark/gold surface. */
+#pageShop { color: var(--cafe-text) !important; }
+#pageShop .page-header,
+#pageShop .featured-banner,
+#pageShop .dashboard-welcome {
+  background: linear-gradient(145deg,#121a29,#1a1426) !important;
+  border: 1px solid rgba(201,152,78,.4) !important;
+  border-radius: 16px !important;
+  color: var(--cafe-text) !important;
+}
+#pageShop .page-header h2,
+#pageShop .featured-banner strong { color: #FFDC9A !important; }
+#pageShop .page-header .page-subtitle,
+#pageShop .featured-banner *,
+#pageShop .dashboard-welcome * {
+  color: var(--cafe-text) !important;
+  -webkit-text-fill-color: var(--cafe-text) !important;
+}
+
+/* Keep the tool dashboard's cards consistent with the same app theme. */
+#pageTools .dashboard-welcome,
+#pageTools .stat-card,
+#pageTools .utility-tool-card,
+#pageTools .tool-chip,
+#pageTools .tool-hero,
+#pageTools .history-item {
+  background-color: #111827;
+  color: var(--cafe-text);
+  border-color: rgba(201,152,78,.32);
+}
+#pageTools .utility-tool-card *,
+#pageTools .stat-card *,
+#pageTools .dashboard-welcome *,
+#pageTools .tool-hero *,
+#pageTools .tool-chip *,
+#pageTools .history-item * {
+  color: var(--cafe-text);
+}
+#pageTools .utility-tool-card .ut-title,
+#pageTools .dashboard-welcome h1,
+#pageTools .tool-hero h2 { color: #FFDC9A !important; }
+
+/* This is a theme-only file: no global input selector and no install/PWA rules. */
