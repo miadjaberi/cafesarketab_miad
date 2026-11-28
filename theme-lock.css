@@ -662,14 +662,6 @@ header {
 }
 
 /* ===== RESTORE ORIGINAL MODAL WINDOW THEME FROM backup/production-v1.0 ===== */
-:root {
-  --cafe-bg: #070B14;
-  --cafe-panel: #111827;
-  --cafe-panel-2: #17172A;
-  --cafe-gold: #E6C878;
-  --cafe-text: #F3E6C8;
-  --cafe-muted: #C9C2B6;
-}
    Final visual layer. Scope is limited to theme consistency; no application logic is changed. */
 :root {
   --cafe-bg: #070B14;
@@ -754,6 +746,8 @@ header {
   -webkit-text-fill-color: #FFDC9A !important;
 }
 
+/* Purchase modal: remove the explicitly white receipt panel and neutralize
+   global input{background:#fff!important} rules without changing its logic. */
 #subscriptionModalBox > div {
   background: linear-gradient(165deg,#12101c 0%,#0c1424 45%,#15102a 100%) !important;
   color: var(--cafe-text) !important;
@@ -783,3 +777,6 @@ header {
 #subscriptionModalBox #subscriptionSubmitStatus,
 #subscriptionModalBox #subPaymentOwner,
 #subscriptionModalBox #subPaymentSheba {
+  color: var(--cafe-muted) !important;
+  -webkit-text-fill-color: var(--cafe-muted) !important;
+}
