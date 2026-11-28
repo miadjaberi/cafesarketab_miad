@@ -825,3 +825,142 @@ header {
 #pageTools .tool-hero h2 { color: #FFDC9A !important; }
 
 /* This is a theme-only file: no global input selector and no install/PWA rules. */
+
+/* MODAL INNER WINDOW RESTORE — reference layout approved 2026-11-29 */
+/* فقط پنجره‌های داخلی ابزارها؛ منطق، HTML، شناسه‌ها و مودال جزئیات محصول دست‌نخورده‌اند. */
+.modal-glass {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+}
+.modal-glass:not(#productDetailModal) > .modal-glass-content {
+  width: 90% !important;
+  max-width: 400px !important;
+  max-height: 90vh !important;
+  padding: 0 !important;
+  overflow-y: auto !important;
+  border: 2px solid #c29b38 !important;
+  border-radius: 15px !important;
+  background: #131c2e !important;
+  color: #f5f0e4 !important;
+  box-shadow: 0 0 22px rgba(194,155,56,.28), 0 14px 42px rgba(0,0,0,.48) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  backdrop-filter: blur(18px) !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  padding: 15px 20px !important;
+  border: 0 !important;
+  border-bottom: 1px dashed rgba(240,211,106,.42) !important;
+  background: transparent !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-title {
+  flex: 1 1 auto !important;
+  color: #f0d36a !important;
+  -webkit-text-fill-color: #f0d36a !important;
+  font-size: 1rem !important;
+  font-weight: 800 !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-logo {
+  flex: 0 0 auto !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-close {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  height: 36px !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-body {
+  padding: 18px 20px 20px !important;
+  background: transparent !important;
+}
+.modal-glass:not(#productDetailModal) .modal-guide {
+  display: block !important;
+  margin: 0 0 18px !important;
+  padding: 15px !important;
+  border: 0 !important;
+  border-right: 4px solid #4cd1b9 !important;
+  border-radius: 8px !important;
+  background: #213b42 !important;
+  color: #f0f4f2 !important;
+  -webkit-text-fill-color: #f0f4f2 !important;
+  font-size: .82rem !important;
+  line-height: 1.8 !important;
+}
+.modal-glass:not(#productDetailModal) .modal-guide i {
+  color: #4cd1b9 !important;
+  -webkit-text-fill-color: #4cd1b9 !important;
+}
+.modal-glass:not(#productDetailModal) .input-group {
+  margin-bottom: 15px !important;
+}
+.modal-glass:not(#productDetailModal) .input-group label {
+  display: block !important;
+  margin-bottom: 7px !important;
+  color: #f0d36a !important;
+  -webkit-text-fill-color: #f0d36a !important;
+  font-weight: 700 !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-content input:not([type="checkbox"]):not([type="radio"]),
+.modal-glass:not(#productDetailModal) .modal-glass-content select,
+.modal-glass:not(#productDetailModal) .modal-glass-content textarea {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 12px !important;
+  border: 1px solid #d8dce3 !important;
+  border-radius: 10px !important;
+  background: #f8f9fa !important;
+  color: #182130 !important;
+  -webkit-text-fill-color: #182130 !important;
+  font: inherit !important;
+  outline: none !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-content input::placeholder,
+.modal-glass:not(#productDetailModal) .modal-glass-content textarea::placeholder {
+  color: #687386 !important;
+  -webkit-text-fill-color: #687386 !important;
+  opacity: 1 !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-content input:focus,
+.modal-glass:not(#productDetailModal) .modal-glass-content select:focus,
+.modal-glass:not(#productDetailModal) .modal-glass-content textarea:focus {
+  border-color: #c29b38 !important;
+  box-shadow: 0 0 0 3px rgba(194,155,56,.18) !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-content .btn {
+  display: flex !important;
+  width: 100% !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 13px 16px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #dfb54d !important;
+  color: #131c2e !important;
+  -webkit-text-fill-color: #131c2e !important;
+  font-weight: 800 !important;
+  box-shadow: 0 5px 14px rgba(223,181,77,.22) !important;
+}
+.modal-glass:not(#productDetailModal) .modal-glass-content .result-box,
+.modal-glass:not(#productDetailModal) .modal-glass-content .calculation-box {
+  border-color: rgba(194,155,56,.38) !important;
+  border-radius: 10px !important;
+}
+@media (max-width: 480px) {
+  .modal-glass {
+    padding: 12px !important;
+  }
+  .modal-glass:not(#productDetailModal) > .modal-glass-content {
+    width: 90% !important;
+    max-width: 400px !important;
+    max-height: 90vh !important;
+    border-radius: 15px !important;
+  }
+  .modal-glass:not(#productDetailModal) .modal-glass-body {
+    padding: 16px !important;
+  }
+}
+
