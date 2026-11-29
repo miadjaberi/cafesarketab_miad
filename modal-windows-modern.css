@@ -1,0 +1,262 @@
+/* Shared modal refresh — visual shell only. Modal markup and behavior stay unchanged. */
+.modal-glass.active {
+  display: flex !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 8000 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  padding: max(16px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(31, 190, 174, .16), transparent 48%),
+    radial-gradient(ellipse at 88% 90%, rgba(201, 168, 76, .12), transparent 42%),
+    rgba(3, 8, 18, .84) !important;
+  backdrop-filter: blur(10px) saturate(1.12) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.12) !important;
+}
+
+.modal-glass.active > .modal-glass-content {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: min(100%, 560px) !important;
+  max-width: 560px !important;
+  max-height: min(88vh, 780px) !important;
+  max-height: min(88dvh, 780px) !important;
+  min-height: 0 !important;
+  margin: auto !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(218, 190, 111, .78) !important;
+  border-radius: 26px !important;
+  background:
+    linear-gradient(145deg, rgba(20, 39, 55, .99), rgba(7, 17, 31, .99) 58%, rgba(9, 28, 37, .99)) !important;
+  color: #f3f2e9 !important;
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, .68),
+    0 0 0 5px rgba(218, 190, 111, .055),
+    0 0 42px rgba(35, 194, 177, .13),
+    inset 0 1px 0 rgba(255, 255, 255, .09) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: miadModalFloatIn .32s cubic-bezier(.2,.75,.25,1) both !important;
+}
+
+@keyframes miadModalFloatIn {
+  from { opacity: 0; transform: translateY(18px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-glass.active > .modal-glass-content::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 2;
+  background: linear-gradient(90deg, transparent, #36c6b4 24%, #e3c477 52%, #36c6b4 78%, transparent);
+  opacity: .9;
+  pointer-events: none;
+}
+
+.modal-glass.active .modal-glass-header {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-height: 76px !important;
+  margin: 0 !important;
+  padding: 17px 19px !important;
+  box-sizing: border-box !important;
+  border-bottom: 1px solid rgba(218, 190, 111, .24) !important;
+  background: linear-gradient(90deg, rgba(33, 179, 164, .08), rgba(218, 190, 111, .055), transparent) !important;
+}
+
+.modal-glass.active .modal-glass-logo {
+  display: flex !important;
+  flex: 0 0 44px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 44px !important;
+  height: 44px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(218, 190, 111, .6) !important;
+  border-radius: 15px !important;
+  background: linear-gradient(145deg, rgba(48, 198, 180, .16), rgba(218, 190, 111, .12)) !important;
+  box-shadow: inset 0 1px 8px rgba(255,255,255,.06), 0 5px 18px rgba(0,0,0,.2) !important;
+  font-size: 1.45rem !important;
+  filter: none !important;
+}
+
+.modal-glass.active .modal-glass-logo img {
+  display: block !important;
+  width: 38px !important;
+  height: 38px !important;
+  object-fit: contain !important;
+  border-radius: 12px !important;
+}
+
+.modal-glass.active .modal-glass-title {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  color: #f0d991 !important;
+  -webkit-text-fill-color: #f0d991 !important;
+  font-size: 1.04rem !important;
+  font-weight: 800 !important;
+  line-height: 1.55 !important;
+  text-align: right !important;
+}
+
+.modal-glass.active .modal-glass-close {
+  display: inline-flex !important;
+  flex: 0 0 38px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  border: 1px solid rgba(218, 190, 111, .38) !important;
+  border-radius: 13px !important;
+  background: rgba(255, 255, 255, .055) !important;
+  color: #f0d991 !important;
+  -webkit-text-fill-color: #f0d991 !important;
+  font-size: 1.15rem !important;
+  cursor: pointer !important;
+  transition: transform .2s ease, background .2s ease, border-color .2s ease !important;
+}
+
+.modal-glass.active .modal-glass-close:hover {
+  transform: rotate(90deg) !important;
+  border-color: rgba(54, 198, 180, .75) !important;
+  background: rgba(54, 198, 180, .13) !important;
+}
+
+.modal-glass.active .modal-glass-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding: 18px 19px 22px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  background: transparent !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(218, 190, 111, .42) transparent;
+}
+
+.modal-glass.active .modal-glass-body::-webkit-scrollbar { width: 5px; }
+.modal-glass.active .modal-glass-body::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: rgba(218, 190, 111, .42);
+}
+
+.modal-glass.active .modal-guide {
+  border: 1px solid rgba(54, 198, 180, .24) !important;
+  border-radius: 15px !important;
+  background: linear-gradient(110deg, rgba(54, 198, 180, .10), rgba(218, 190, 111, .055)) !important;
+  color: #d9e7e3 !important;
+  padding: 12px 14px !important;
+}
+
+.modal-glass.active .input-group label,
+.modal-glass.active label {
+  color: #e4d9bd !important;
+  -webkit-text-fill-color: #e4d9bd !important;
+}
+
+.modal-glass.active input,
+.modal-glass.active select,
+.modal-glass.active textarea {
+  border: 1px solid rgba(151, 180, 174, .28) !important;
+  border-radius: 13px !important;
+  background: rgba(2, 12, 23, .58) !important;
+  color: #f5f1e7 !important;
+  -webkit-text-fill-color: #f5f1e7 !important;
+  box-shadow: inset 0 1px 5px rgba(0,0,0,.18) !important;
+}
+
+.modal-glass.active input:focus,
+.modal-glass.active select:focus,
+.modal-glass.active textarea:focus {
+  border-color: #39bfae !important;
+  box-shadow: 0 0 0 3px rgba(57, 191, 174, .15) !important;
+  outline: none !important;
+}
+
+.modal-glass.active input::placeholder,
+.modal-glass.active textarea::placeholder {
+  color: #91a6a5 !important;
+  -webkit-text-fill-color: #91a6a5 !important;
+}
+
+.modal-glass.active .btn {
+  border-radius: 14px !important;
+  box-shadow: 0 8px 22px rgba(201, 168, 76, .17) !important;
+}
+
+.modal-glass.active .result-box,
+.modal-glass.active .modal-result-pro {
+  border: 1px solid rgba(218, 190, 111, .3) !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, rgba(218, 190, 111, .10), rgba(54, 198, 180, .055)) !important;
+}
+
+body.theme-light .modal-glass.active > .modal-glass-content {
+  background: linear-gradient(145deg, #fffdf7, #f2f7f4) !important;
+  color: #253b3a !important;
+  border-color: rgba(153, 119, 42, .55) !important;
+  box-shadow: 0 24px 70px rgba(36, 50, 48, .22), 0 0 0 5px rgba(153, 119, 42, .06) !important;
+}
+
+body.theme-light .modal-glass.active .modal-glass-header {
+  border-bottom-color: rgba(153, 119, 42, .22) !important;
+  background: linear-gradient(90deg, rgba(54, 160, 145, .08), rgba(218, 190, 111, .08), transparent) !important;
+}
+
+body.theme-light .modal-glass.active .modal-glass-title {
+  color: #735719 !important;
+  -webkit-text-fill-color: #735719 !important;
+}
+
+body.theme-light .modal-glass.active .modal-glass-body,
+body.theme-light .modal-glass.active .modal-guide,
+body.theme-light .modal-glass.active .input-group label,
+body.theme-light .modal-glass.active label {
+  color: #304542 !important;
+  -webkit-text-fill-color: #304542 !important;
+}
+
+body.theme-light .modal-glass.active input,
+body.theme-light .modal-glass.active select,
+body.theme-light .modal-glass.active textarea {
+  background: rgba(255, 255, 255, .82) !important;
+  color: #253b3a !important;
+  -webkit-text-fill-color: #253b3a !important;
+  border-color: rgba(82, 128, 119, .28) !important;
+}
+
+@media (max-width: 520px) {
+  .modal-glass.active {
+    align-items: center !important;
+    padding: max(10px, env(safe-area-inset-top)) 9px max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  .modal-glass.active > .modal-glass-content {
+    width: 100% !important;
+    max-height: min(90vh, 820px) !important;
+    max-height: min(90dvh, 820px) !important;
+    border-radius: 22px !important;
+  }
+  .modal-glass.active .modal-glass-header {
+    min-height: 66px !important;
+    padding: 13px 14px !important;
+  }
+  .modal-glass.active .modal-glass-body { padding: 14px !important; }
+  .modal-glass.active .modal-glass-logo { width: 40px !important; height: 40px !important; flex-basis: 40px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-glass.active > .modal-glass-content { animation: none !important; }
+}
