@@ -1190,3 +1190,154 @@ html body .modal-glass:not(#productDetailModal) .modal-glass-logo img {
   font-weight: 800 !important;
   padding: 9px 12px !important;
 }
+
+
+/* MODAL REFERENCE MATCH — 2026-11-30
+   Match all tool modals to the user's approved full-height navy/gold reference.
+   CSS presentation only; keep modal markup, IDs, calculations and handlers intact.
+   The product-detail modal is intentionally excluded.
+*/
+html body .modal-glass:not(#productDetailModal) {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 12px !important;
+}
+html body .modal-glass:not(#productDetailModal) > .modal-glass-content {
+  display: flex !important;
+  flex-direction: column !important;
+  width: min(94vw, 680px) !important;
+  max-width: 680px !important;
+  height: 87vh !important;
+  height: 87dvh !important;
+  max-height: 87vh !important;
+  max-height: 87dvh !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 3px solid #C9A84C !important;
+  border-radius: 34px !important;
+  background: linear-gradient(155deg, #10182A 0%, #0B1020 72%, #101426 100%) !important;
+  color: #F5F0E4 !important;
+  box-shadow: 0 0 26px rgba(201,168,76,.24), 0 18px 52px rgba(0,0,0,.58) !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-header {
+  flex: 0 0 auto !important;
+  min-height: 112px !important;
+  box-sizing: border-box !important;
+  padding: 18px 24px !important;
+  gap: 14px !important;
+  border-bottom: 1px dashed rgba(240,216,120,.55) !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-logo {
+  width: 62px !important;
+  height: 62px !important;
+  flex: 0 0 62px !important;
+  border-width: 2px !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-title {
+  font-size: clamp(1.05rem, 3.4vw, 1.45rem) !important;
+  line-height: 1.5 !important;
+  text-align: right !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-close {
+  width: 48px !important;
+  height: 48px !important;
+  flex: 0 0 48px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: #F0D878 !important;
+  -webkit-text-fill-color: #F0D878 !important;
+  box-shadow: none !important;
+  font-size: 2rem !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  padding: 28px 30px 32px !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-guide {
+  margin-bottom: 42px !important;
+  padding: 22px 24px !important;
+  border-right-width: 6px !important;
+  border-radius: 18px !important;
+  font-size: clamp(.9rem, 2.6vw, 1.12rem) !important;
+  line-height: 1.9 !important;
+}
+html body .modal-glass:not(#productDetailModal) .input-group {
+  margin-bottom: 28px !important;
+}
+html body .modal-glass:not(#productDetailModal) .input-group label {
+  margin-bottom: 12px !important;
+  font-size: clamp(.95rem, 2.7vw, 1.12rem) !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-content input:not([type="checkbox"]):not([type="radio"]),
+html body .modal-glass:not(#productDetailModal) .modal-glass-content select,
+html body .modal-glass:not(#productDetailModal) .modal-glass-content textarea {
+  min-height: 68px !important;
+  padding: 16px 18px !important;
+  border-radius: 17px !important;
+  font-size: 1rem !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-content input::placeholder,
+html body .modal-glass:not(#productDetailModal) .modal-glass-content textarea::placeholder {
+  color: #687386 !important;
+  -webkit-text-fill-color: #687386 !important;
+  opacity: 1 !important;
+}
+html body .modal-glass:not(#productDetailModal) .modal-glass-content .btn {
+  min-height: 76px !important;
+  margin-top: 4px !important;
+  padding: 18px 20px !important;
+  border-radius: 18px !important;
+  font-size: 1.08rem !important;
+  background: linear-gradient(135deg, #B89436 0%, #D7B64F 55%, #E8CC70 100%) !important;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  box-shadow: 0 8px 22px rgba(201,168,76,.24) !important;
+}
+@media (max-width: 480px) {
+  html body .modal-glass:not(#productDetailModal) {
+    padding: 10px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) > .modal-glass-content {
+    width: 94vw !important;
+    max-width: 94vw !important;
+    height: 87vh !important;
+    height: 87dvh !important;
+    max-height: 87vh !important;
+    max-height: 87dvh !important;
+    border-radius: 30px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) .modal-glass-header {
+    min-height: 96px !important;
+    padding: 14px 16px !important;
+    gap: 10px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) .modal-glass-logo {
+    width: 54px !important;
+    height: 54px !important;
+    flex-basis: 54px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) .modal-glass-body {
+    padding: 22px 18px 26px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) .modal-guide {
+    margin-bottom: 34px !important;
+    padding: 18px 18px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) .input-group {
+    margin-bottom: 24px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) .modal-glass-content input:not([type="checkbox"]):not([type="radio"]),
+  html body .modal-glass:not(#productDetailModal) .modal-glass-content select,
+  html body .modal-glass:not(#productDetailModal) .modal-glass-content textarea {
+    min-height: 60px !important;
+  }
+  html body .modal-glass:not(#productDetailModal) .modal-glass-content .btn {
+    min-height: 70px !important;
+  }
+}
