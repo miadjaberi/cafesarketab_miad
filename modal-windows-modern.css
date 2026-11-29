@@ -260,3 +260,207 @@ body.theme-light .modal-glass.active textarea {
 @media (prefers-reduced-motion: reduce) {
   .modal-glass.active > .modal-glass-content { animation: none !important; }
 }
+
+
+/* ============================================================
+   MIAD REFERENCE MODAL — دقیقاً بر پایه نمونه HTML عاقبت ازدواج
+   فقط پوسته و ظاهر پنجره‌ها؛ بدون تغییر DOM، شناسه‌ها یا منطق
+   ============================================================ */
+
+.modal-glass.active > .modal-glass-content {
+  width: min(90%, 400px) !important;
+  max-width: 400px !important;
+  max-height: min(90vh, 820px) !important;
+  max-height: min(90dvh, 820px) !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  border: 2px solid #c29b38 !important;
+  border-radius: 15px !important;
+  background: #131c2e !important;
+  color: #fff !important;
+  box-shadow: 0 0 20px rgba(194, 155, 56, .3) !important;
+}
+
+.modal-glass.active .modal-glass-header {
+  min-height: 0 !important;
+  padding: 15px 20px !important;
+  gap: 10px !important;
+  border-bottom: 1px dashed #555 !important;
+  background: transparent !important;
+}
+
+.modal-glass.active .modal-glass-logo {
+  flex-basis: 30px !important;
+  width: 30px !important;
+  height: 30px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 1.15rem !important;
+}
+
+.modal-glass.active .modal-glass-title {
+  color: #f0d36a !important;
+  -webkit-text-fill-color: #f0d36a !important;
+  font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  line-height: 1.5 !important;
+}
+
+.modal-glass.active .modal-glass-close {
+  flex-basis: 30px !important;
+  width: 30px !important;
+  height: 30px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #f0d36a !important;
+  -webkit-text-fill-color: #f0d36a !important;
+  font-size: 24px !important;
+  box-shadow: none !important;
+}
+
+.modal-glass.active .modal-glass-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding: 0 0 20px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: transparent !important;
+  color: #d1d1d1 !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+.modal-glass.active .modal-guide {
+  margin: 20px !important;
+  padding: 15px !important;
+  border: 0 !important;
+  border-right: 4px solid #4cd1b9 !important;
+  border-radius: 8px !important;
+  background: #213b42 !important;
+  color: #d1d1d1 !important;
+  font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  line-height: 1.8 !important;
+}
+
+.modal-glass.active .input-group {
+  margin: 0 20px 15px !important;
+}
+
+.modal-glass.active .input-group label,
+.modal-glass.active label {
+  display: block !important;
+  margin-bottom: 8px !important;
+  color: #f0d36a !important;
+  -webkit-text-fill-color: #f0d36a !important;
+  font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+.modal-glass.active input,
+.modal-glass.active select,
+.modal-glass.active textarea {
+  width: 100% !important;
+  min-height: 44px !important;
+  padding: 12px !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #f8f9fa !important;
+  color: #222 !important;
+  -webkit-text-fill-color: #222 !important;
+  font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+  font-size: 14px !important;
+  box-shadow: none !important;
+}
+
+.modal-glass.active input::placeholder,
+.modal-glass.active textarea::placeholder {
+  color: #aaa !important;
+  -webkit-text-fill-color: #aaa !important;
+}
+
+.modal-glass.active input:focus,
+.modal-glass.active select:focus,
+.modal-glass.active textarea:focus {
+  outline: 2px solid rgba(76, 209, 185, .55) !important;
+  outline-offset: 1px !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.modal-glass.active .modal-glass-body > .btn,
+.modal-glass.active .modal-glass-body > button.btn {
+  display: block !important;
+  width: calc(100% - 40px) !important;
+  min-height: 48px !important;
+  margin: 10px 20px 0 !important;
+  padding: 15px !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #dfb54d !important;
+  color: #222 !important;
+  -webkit-text-fill-color: #222 !important;
+  font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 15px rgba(223, 181, 77, .4) !important;
+  cursor: pointer !important;
+  transition: background-color .3s ease, box-shadow .3s ease !important;
+}
+
+.modal-glass.active .modal-glass-body > .btn:hover,
+.modal-glass.active .modal-glass-body > button.btn:hover {
+  background: #f0d36a !important;
+  box-shadow: 0 0 20px rgba(223, 181, 77, .7) !important;
+}
+
+.modal-glass.active .tab-buttons {
+  margin: 20px 20px 15px !important;
+}
+
+.modal-glass.active .tab-content {
+  padding: 0 !important;
+}
+
+.modal-glass.active .tab-content > .input-group {
+  margin-right: 20px !important;
+  margin-left: 20px !important;
+}
+
+.modal-glass.active .tab-content > .btn {
+  width: calc(100% - 40px) !important;
+  margin-right: 20px !important;
+  margin-left: 20px !important;
+}
+
+.modal-glass.active .result-box,
+.modal-glass.active .calculation-box,
+.modal-glass.active .modal-result-pro {
+  margin: 20px !important;
+  border-radius: 10px !important;
+}
+
+@media (max-width: 520px) {
+  .modal-glass.active > .modal-glass-content {
+    width: min(90%, 400px) !important;
+    max-width: 400px !important;
+    max-height: min(90dvh, 820px) !important;
+    border-radius: 15px !important;
+  }
+  .modal-glass.active .modal-glass-header {
+    min-height: 0 !important;
+    padding: 15px 20px !important;
+  }
+  .modal-glass.active .modal-glass-body {
+    padding: 0 0 20px !important;
+  }
+}
