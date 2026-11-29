@@ -964,3 +964,89 @@ header {
   }
 }
 
+
+
+/* APPROVED UI REFINEMENT — 2026-11-29
+   1) modal launcher cards: horizontal rectangles, retain glass transparency
+   2) all tool modal inner windows: reference styling above remains in force
+   3) bottom navigation controls: rectangular glass buttons; behavior unchanged
+*/
+#modalsHomeGrid.modals-home-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+#modalsHomeGrid .modals-home-item {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  min-height: 76px !important;
+  padding: 12px 14px !important;
+  text-align: right !important;
+  background: linear-gradient(145deg, rgba(28,36,52,.62), rgba(12,16,28,.70)) !important;
+  border: 1px solid rgba(201,168,78,.34) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 5px 16px rgba(0,0,0,.16) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.15) !important;
+  backdrop-filter: blur(16px) saturate(1.15) !important;
+}
+#modalsHomeGrid .modals-home-item .mh-icon {
+  display: inline-flex !important;
+  flex: 0 0 34px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  font-size: 1.55rem !important;
+}
+#modalsHomeGrid .modals-home-item .mh-label {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: right !important;
+  font-size: .78rem !important;
+  line-height: 1.5 !important;
+  color: #F0D878 !important;
+  -webkit-text-fill-color: #F0D878 !important;
+}
+@media (max-width: 360px) {
+  #modalsHomeGrid.modals-home-grid { gap: 8px !important; padding-inline: 6px !important; }
+  #modalsHomeGrid .modals-home-item { min-height: 68px !important; padding: 9px !important; gap: 7px !important; }
+  #modalsHomeGrid .modals-home-item .mh-icon { flex-basis: 28px !important; font-size: 1.3rem !important; }
+  #modalsHomeGrid .modals-home-item .mh-label { font-size: .7rem !important; }
+}
+
+#bottomNav .nav-item-bottom {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 48px !important;
+  margin: 0 2px !important;
+  padding: 6px 3px !important;
+  border: 1px solid rgba(201,168,78,.24) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(145deg, rgba(28,36,52,.52), rgba(12,16,28,.62)) !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,.14) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.12) !important;
+  backdrop-filter: blur(14px) saturate(1.12) !important;
+}
+#bottomNav .nav-item-bottom.active {
+  background: linear-gradient(145deg, rgba(201,168,78,.22), rgba(28,36,52,.58)) !important;
+  border-color: rgba(240,216,120,.48) !important;
+}
+#bottomNav .nav-item-bottom.center-btn {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 48px !important;
+  margin: 0 2px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(145deg, rgba(201,168,78,.28), rgba(28,36,52,.64)) !important;
+  border: 1px solid rgba(240,216,120,.4) !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,.14) !important;
+}
+#bottomNav .nav-item-bottom.center-btn .nav-icon-bottom { color: #F0D878 !important; }
+#bottomNav .nav-item-bottom.center-btn .nav-label-bottom { display: block !important; }
