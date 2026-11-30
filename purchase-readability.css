@@ -1,0 +1,64 @@
+/* Purchase readability recovery — visual-only rules. No business logic. */
+#notification {
+  background: linear-gradient(135deg,#fff6d8,#f0d878) !important;
+  color: #120e06 !important;
+  -webkit-text-fill-color: #120e06 !important;
+  border: 1px solid #c9a84c !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.45) !important;
+  opacity: 1 !important;
+}
+#notification * {
+  color: #120e06 !important;
+  -webkit-text-fill-color: #120e06 !important;
+}
+#notification.error,
+#notification.error * {
+  background: linear-gradient(135deg,#7f1d1d,#b91c1c) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+#kafeAdminPurchaseDetail {
+  background: rgba(0,0,0,.84) !important;
+  color: #f5f0e4 !important;
+  -webkit-text-fill-color: #f5f0e4 !important;
+  opacity: 1 !important;
+}
+#kafeAdminPurchaseDetail > div {
+  background: #0b1120 !important;
+  background-color: #0b1120 !important;
+  color: #f5f0e4 !important;
+  -webkit-text-fill-color: #f5f0e4 !important;
+  border: 2px solid #c9a84c !important;
+  border-radius: 20px !important;
+  box-shadow: 0 12px 36px rgba(0,0,0,.65) !important;
+  max-width: min(94vw, 560px) !important;
+  max-height: 88vh !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+}
+#kafeAdminPurchaseDetail * {
+  color: #f5f0e4 !important;
+  -webkit-text-fill-color: #f5f0e4 !important;
+  opacity: 1 !important;
+}
+#kafeAdminPurchaseDetail h1,
+#kafeAdminPurchaseDetail h2,
+#kafeAdminPurchaseDetail h3,
+#kafeAdminPurchaseDetail h4,
+#kafeAdminPurchaseDetail strong,
+#kafeAdminPurchaseDetail th,
+#kafeAdminPurchaseDetail label {
+  color: #f0d878 !important;
+  -webkit-text-fill-color: #f0d878 !important;
+}
+#kafeAdminPurchaseDetail input,
+#kafeAdminPurchaseDetail textarea,
+#kafeAdminPurchaseDetail select {
+  background: #111827 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 1px solid rgba(201,168,76,.55) !important;
+}
+#kafeAdminPurchaseDetail button {
+  opacity: 1 !important;
+}
