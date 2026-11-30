@@ -94,9 +94,16 @@
     try { sessionStorage.setItem(STAGE_KEY, value); } catch (e) {}
   }
   function termsSeenThisSession() {
-    try { return sessionStorage.getItem(TERMS_SESSION_KEY) === '1'; } catch (e) { return false; }
+    if (window.__KAFE_TERMS_ACCEPTED_THIS_SESSION__ === true) return true;
+    try {
+      var seen = sessionStorage.getItem(TERMS_SESSION_KEY) === '1';
+      if (seen) window.__KAFE_TERMS_ACCEPTED_THIS_SESSION__ = true;
+      return seen;
+    } catch (e) { return false; }
   }
   function markTermsSeenThisSession() {
+    // حافظه همان صفحه، حتی اگر sessionStorage در WebView در دسترس نباشد.
+    window.__KAFE_TERMS_ACCEPTED_THIS_SESSION__ = true;
     try { sessionStorage.setItem(TERMS_SESSION_KEY, '1'); } catch (e) {}
   }
   function notify(message, kind) {
@@ -212,12 +219,18 @@
   }
 
   function showTermsOnly() {
+    // اگر این نشست قبلاً تأیید شده، هیچ boot/controller دیگری حق نمایش دوباره ندارد.
+    if (termsSeenThisSession()) {
+      hide(el('termsScreen'));
+      return false;
+    }
     setStage('terms');
     hideLoader();
     hide(el('splashScreen'));
     hide(el('registerScreen'));
     hide(el('app'));
     showFlex(el('termsScreen'));
+    return true;
   }
 
   function showRegisterOnly(message) {
@@ -275,11 +288,32 @@
   };
 
   window.acceptTermsAndContinue = function () {
+    // جلوگیری از دوبار اجرا شدن با لمس تکراری یا چند controller هم‌زمان.
+    if (termsSeenThisSession()) {
+      hide(el('termsScreen'));
+      return false;
+    }
     markTermsSeenThisSession();
     try { localStorage.setItem('kafeTermsAccepted', '1'); } catch (e) {}
+    var agree = document.querySelector('#termsScreen .terms-agree-btn');
+    if (agree) agree.disabled = true;
     hide(el('termsScreen'));
     continueAfterTermsOrSession();
+    return true;
   };
+
+  // محافظ نهایی: اگر کد قدیمی boot بعداً termsScreen را دوباره visible کند،
+  // پس از تأیید همین نشست فوراً پنهان می‌ماند.
+  function installTermsVisibilityGuard() {
+    var terms = el('termsScreen');
+    if (!terms || typeof MutationObserver === 'undefined') return;
+    if (termsSeenThisSession()) hide(terms);
+    var observer = new MutationObserver(function () {
+      if (termsSeenThisSession() && terms.style.display !== 'none') hide(terms);
+    });
+    observer.observe(terms, { attributes: true, attributeFilter: ['style', 'class'] });
+  }
+  installTermsVisibilityGuard();
 
   window.addEventListener('online', function () {
     if (el('registerScreen') && el('registerScreen').style.display !== 'none') {
