@@ -981,10 +981,13 @@
     } catch (e) {}
     fetch(HEALTH_URL + '?online_only=' + Date.now(), options)
       .then(function (response) {
+        // A temporary health-check failure must not block an already-open app.
+        // Only a confirmed browser-level offline state locks the interface.
         if (response && response.ok) unlock();
-        else lock();
       })
-      .catch(function () { lock(); })
+      .catch(function () {
+        // Keep the current UI state during transient network/server failures.
+      })
       .then(function () {
         clearTimeout(timer);
         checking = false;
@@ -1004,7 +1007,8 @@
   window.addEventListener('offline', lock);
   window.addEventListener('online', checkOnline);
 
-  lock();
+  // Do not cover the app while the initial health check is still pending.
+  // checkOnline() will still lock immediately when the browser reports offline.
   checkOnline();
   setInterval(checkOnline, 20000);
 })();
