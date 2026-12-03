@@ -1893,7 +1893,7 @@ async function submitProductOrder() {
             setElementText('ramlQuestionTitle', question.title);
             setElementText('ramlAnswer', 'پاسخ شماره ' + result + ': ' + (question.opts[(result - 1) % question.opts.length] || 'نامشخص'));
             document.getElementById('ramlResult').style.display = 'block';
-            showNotification('رمل امام علی با موفقیت انجام شد');
+            showNotification('قرعه موکلین با موفقیت انجام شد');
         }
 
         // 14. همزاد — الگوریتم مرجع (cleanName + letterScore بدون صفر + تاریخ میلادی)
@@ -3338,7 +3338,7 @@ async function submitProductOrder() {
             {id:'marriageSeparationModal', title:'ازدواج با جدایی', icon:'💔'},
             {id:'calculatorModal', title:'ماشین حساب + ابجد', icon:'🧮'},
             {id:'dalilModal', title:'دلیل الحیران', icon:'❓'},
-            {id:'ramlModal', title:'رمل امام علی', icon:'🎲'},
+            {id:'ramlModal', title:'قرعه موکلین', icon:'🎲'},
             {id:'hamzadModal', title:'همزاد قرین', icon:'👥'},
             {id:'mokashefeModal', title:'مکاشفه موکلین', icon:'🔮'},
             {id:'sotareChiniModal', title:'ستاره چینی', icon:'⭐'},
@@ -3474,7 +3474,7 @@ async function submitProductOrder() {
                 return model;
             }
             if(modalId==='ramlModal'){
-                model.type='questionBank'; model.label='قرعه / رمل امام علی — سؤال و پاسخ';
+                model.type='questionBank'; model.label='قرعه موکلین — سؤال و پاسخ';
                 model.data=JSON.parse(JSON.stringify(currentRamlQuestions()));
                 return model;
             }
@@ -4133,7 +4133,7 @@ async function submitProductOrder() {
             {id:'ezdevaj', title:'عاقبت ازدواج', icon:'💍', desc:'سازگاری زوج را بسنجید', inputs:['name','mother'], mod:9},
             {id:'bimari', title:'علت بیماری', icon:'💊', desc:'ریشه بیماری را پیدا کنید', inputs:['name','mother','day'], mod:7},
             {id:'hamzad', title:'همزاد قرین', icon:'👥', desc:'قرین خود را بشناسید', inputs:['name','mother'], mod:28},
-            {id:'raml', title:'رمل امام علی', icon:'🎲', desc:'فال رمل بگیرید', inputs:['name','mother','day','number'], mod:16},
+            {id:'raml', title:'قرعه موکلین', icon:'🎲', desc:'فال رمل بگیرید', inputs:['name','mother','day','number'], mod:16},
             {id:'mokashefe', title:'مکاشفه موکلین', icon:'🔮', desc:'موکل خود را ببینید', inputs:['name','mother','day','number'], mod:16},
             {id:'mokel', title:'استخراج موکل', icon:'📿', desc:'موکل خود را استخراج کنید', inputs:['name'], mod:0},
             {id:'asmani', title:'اسماء الحسنی', icon:'🌟', desc:'اسم متناسب با عدد', inputs:['number'], mod:0},
@@ -4783,6 +4783,21 @@ async function submitProductOrder() {
                     try {
                         var modal = document.getElementById(m.id);
                         if (modal) {
+                            /* نسخهٔ ذخیره‌شدهٔ ناقص نباید فرم اصلی قرعه موکلین را حذف کند. */
+                            if (m.id === 'ramlModal') {
+                                var requiredRamlIds = [
+                                    'ramlName', 'ramlMother', 'ramlDay', 'ramlNumber',
+                                    'ramlQuestion', 'ramlResult', 'ramlQuestionTitle', 'ramlAnswer'
+                                ];
+                                var hasCompleteRamlForm = requiredRamlIds.every(function(id) {
+                                    return saved.indexOf('id="' + id + '"') !== -1 ||
+                                           saved.indexOf("id='" + id + "'") !== -1;
+                                });
+                                if (!hasCompleteRamlForm) {
+                                    console.warn('نسخهٔ ذخیره‌شدهٔ ناقص قرعه موکلین اعمال نشد؛ فرم اصلی حفظ شد.');
+                                    return;
+                                }
+                            }
                             var body = modal.querySelector('.modal-glass-body');
                             if (body) {
                                 body.innerHTML = saved;
@@ -4848,7 +4863,7 @@ async function submitProductOrder() {
             var box = document.getElementById('vipLocksAdminList');
             if (!box) return;
             var names = (typeof SUBSCRIPTION_MODALS !== 'undefined') ? SUBSCRIPTION_MODALS : {
-                mokashefeModal: 'مکاشفه موکلین', mokelModal: 'استخراج موکل', dalilModal: 'دلیل الحیران', ramlModal: 'رمل امام علی'
+                mokashefeModal: 'مکاشفه موکلین', mokelModal: 'استخراج موکل', dalilModal: 'دلیل الحیران', ramlModal: 'قرعه موکلین'
             };
             var locks = getVipLocks();
             box.innerHTML = Object.keys(names).map(function (id) {
@@ -4863,7 +4878,7 @@ async function submitProductOrder() {
             mokashefeModal: 'مکاشفه موکلین',
             mokelModal: 'استخراج موکل',
             dalilModal: 'دلیل الحیران',
-            ramlModal: 'قرعه رمل امام علی',
+            ramlModal: 'قرعه موکلین',
             vefqModal: 'طلسم‌ساز وفق',
             vefghModal: 'طلسم‌ساز وفق',
             talismanModal: 'طلسم‌ساز وفق'
@@ -5403,7 +5418,7 @@ async function submitProductOrder() {
                 {id:'aghatModal', title:'عاقبت ازدواج', icon:'💍'},
                 {id:'calculatorModal', title:'ماشین حساب + ابجد', icon:'🧮'},
                 {id:'dalilModal', title:'دلیل الحیران', icon:'❓'},
-                {id:'ramlModal', title:'رمل امام علی', icon:'🎲'},
+                {id:'ramlModal', title:'قرعه موکلین', icon:'🎲'},
                 {id:'hamzadModal', title:'همزاد قرین', icon:'👥'},
                 {id:'mokashefeModal', title:'مکاشفه موکلین', icon:'🔮'},
                 {id:'sotareChiniModal', title:'ستاره چینی', icon:'⭐'},
