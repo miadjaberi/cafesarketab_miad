@@ -401,6 +401,10 @@
                 return;
             }
 
+            /* فهرست قرعه موکلین هنگام هر بار باز شدن، از بانک معتبر دوباره ساخته شود. */
+            if (modalId === 'ramlModal' && typeof populateRamlQuestions === 'function') {
+                populateRamlQuestions();
+            }
             var m = document.getElementById(modalId);
             if (m) {
                 m.classList.add('active');
@@ -1885,7 +1889,7 @@ async function submitProductOrder() {
             var dv = calculateAbjad(day, 'kabir');
             var total = nv + mv + dv + number;
             var result = calculateRemainder(total, 16);
-            var question = ramlQuestions.find(function(q) { return q.id === qid; });
+            var question = getRamlQuestionBank().find(function(q) { return Number(q.id) === qid; });
             if (!question) {
                 showNotification('سوال یافت نشد', 'error');
                 return;
@@ -4703,16 +4707,45 @@ async function submitProductOrder() {
         // ============================================================
         // پر کردن سوالات رمل
         // ============================================================
+        function getRamlQuestionBank() {
+            var candidates = [];
+            try { if (Array.isArray(window.__RAML_QUESTIONS)) candidates.push(window.__RAML_QUESTIONS); } catch (e) {}
+            try { if (typeof ramlQuestions !== 'undefined' && Array.isArray(ramlQuestions)) candidates.push(ramlQuestions); } catch (e) {}
+            try { if (Array.isArray(window.RAML_QUESTIONS)) candidates.push(window.RAML_QUESTIONS); } catch (e) {}
+            for (var c = 0; c < candidates.length; c++) {
+                var bank = candidates[c];
+                if (bank.length !== 46) continue;
+                var valid = bank.every(function(q, i) {
+                    return q && Number(q.id) === i + 1 && typeof q.title === 'string' &&
+                        Array.isArray(q.opts) && q.opts.length === 16;
+                });
+                if (valid) return bank;
+            }
+            return [];
+        }
+
         function populateRamlQuestions() {
             var select = document.getElementById('ramlQuestion');
-            if (!select) return;
+            if (!select) return false;
+            var bank = getRamlQuestionBank();
             select.innerHTML = '';
-            for (var i = 0; i < ramlQuestions.length; i++) {
-                var option = document.createElement('option');
-                option.value = ramlQuestions[i].id;
-                option.textContent = ramlQuestions[i].id + '. ' + ramlQuestions[i].title;
-                select.appendChild(option);
+            var placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = bank.length === 46 ? 'یک سؤال را انتخاب کنید' : 'فهرست سؤال‌ها بارگذاری نشد';
+            placeholder.disabled = true;
+            placeholder.selected = true;
+            select.appendChild(placeholder);
+            if (bank.length !== 46) {
+                console.warn('بانک قرعه موکلین معتبر نیست؛ تعداد سؤال‌ها:', bank.length);
+                return false;
             }
+            bank.forEach(function(q) {
+                var option = document.createElement('option');
+                option.value = String(q.id);
+                option.textContent = q.id + '. ' + q.title;
+                select.appendChild(option);
+            });
+            return select.options.length === 47;
         }
 
         // ============================================================
