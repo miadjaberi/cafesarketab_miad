@@ -3793,7 +3793,8 @@ async function submitProductOrder() {
         window.saveAdminSettings = async function saveAdminSettings() {
             if (typeof verifyOnlineAdmin === 'function') {
                 var okA = await verifyOnlineAdmin();
-                if (!okA) { showNotification('فقط مدیر واردشده می‌تواند تنظیمات پرداخت را ذخیره کند', 'error'); return; }
+                if (okA === null) { showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error'); return; }
+                if (okA === false) { showNotification('فقط مدیر واردشده می‌تواند تنظیمات پرداخت را ذخیره کند', 'error'); return; }
             }
             var s = {};
             try { s = JSON.parse(localStorage.getItem('cafeSettings') || '{}'); } catch (e) { s = {}; }
@@ -5385,7 +5386,8 @@ async function submitProductOrder() {
         window.generateAdminOTP = async function generateAdminOTP() {
             if (typeof verifyOnlineAdmin === 'function') {
                 var okAd = await verifyOnlineAdmin();
-                if (!okAd) { showNotification('فقط مدیر واردشده می‌تواند OTP بسازد', 'error'); return; }
+                if (okAd === null) { showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error'); return; }
+                if (okAd === false) { showNotification('فقط مدیر واردشده می‌تواند OTP بسازد', 'error'); return; }
             }
             var code = String(Math.floor(100000 + Math.random() * 900000));
             var uses = parseInt((document.getElementById('otpUsesInput') || {}).value, 10) || 1;
