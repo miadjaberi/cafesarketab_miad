@@ -2372,8 +2372,11 @@ async function submitProductOrder() {
         async function verifyOnlineAdmin() {
             if (!supabaseClient || !supabaseClient.auth) return false;
             try {
-                // از refreshSession دستی پرهیز می‌کنیم؛ با auto-refresh داخلی Supabase
-                // درخواست‌های هم‌زمان refresh_token را مصرف و خطای refresh_token_not_found ایجاد می‌کنند.
+                // فقط نشست را می‌خوانیم؛ refreshSession دستی می‌تواند با auto-refresh داخلی
+                // هم‌زمان شود و refresh_token_not_found ایجاد کند.
+                var sessionState = await withTimeout(supabaseClient.auth.getSession(), 3500, 'session timeout');
+                if (sessionState && !sessionState.error && sessionState.data &&
+                    sessionState.data.session === null) return false;
 
                 var userResult = await withTimeout(supabaseClient.auth.getUser(), 7000, 'user verification timeout');
                 if (!userResult) return null;
