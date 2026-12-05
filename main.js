@@ -6245,7 +6245,7 @@ async function submitProductOrder() {
       var ban = document.getElementById('offlineBanner');
       if (ban) {
         ban.style.display = 'block';
-        ban.textContent = '📡 حالت آفلاین — از دکمه وسط «منو» مودال‌های محاسباتی را باز کنید';
+        ban.textContent = '📡 اتصال اینترنت قطع شده است؛ این نسخه فقط آنلاین کار می‌کند. پس از برقراری اتصال دوباره تلاش کنید.';
       }
     } catch (eOff) {}
   });
