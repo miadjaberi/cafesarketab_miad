@@ -1334,14 +1334,19 @@
 
 async function submitProductOrder() {
             var val = function(id) { var el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
+            var digits = function(value) {
+                return String(value || '')
+                    .replace(/[۰-۹]/g, function(d){ return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+                    .replace(/[٠-٩]/g, function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
+            };
             var name = val('orderName');
             var mother = val('orderMotherName');
-            var nationalId = val('orderNationalId');
-            var phone = val('orderPhone');
+            var nationalId = digits(val('orderNationalId')).replace(/\s/g, '');
+            var phone = digits(val('orderPhone')).replace(/\s/g, '');
             var address = val('orderAddress');
-            var postal = val('orderPostalCode');
+            var postal = digits(val('orderPostalCode')).replace(/\s/g, '');
             var receiverName = val('orderReceiverName');
-            var receiverPhone = val('orderReceiverPhone');
+            var receiverPhone = digits(val('orderReceiverPhone')).replace(/\s/g, '');
             var receiverAddress = val('orderReceiverAddress');
             var note = val('orderNote');
             var productName = val('orderProductName');
@@ -5096,7 +5101,7 @@ async function submitProductOrder() {
         function previewSubscriptionReceipt(event){
           var f=event.target.files&&event.target.files[0];
           if(!f){window._subscriptionReceiptFile=null;updateSubscriptionFormState();return;}
-          if(f.size>10*1024*1024){showNotification('❌ حجم فیش نباید بیشتر از ۱۰ مگابایت باشد','error');event.target.value='';window._subscriptionReceiptFile=null;updateSubscriptionFormState();return;}
+          if(f.size>3*1024*1024){showNotification('❌ حجم فیش نباید بیشتر از ۳ مگابایت باشد','error');event.target.value='';window._subscriptionReceiptFile=null;updateSubscriptionFormState();return;}
           if(!/^image\/(jpeg|png|webp)$|^application\/pdf$/.test(String(f.type||''))){showNotification('❌ فقط تصویر JPG/PNG/WebP یا PDF مجاز است','error');event.target.value='';window._subscriptionReceiptFile=null;updateSubscriptionFormState();return;}
           window._subscriptionReceiptFile=f;
           var p=document.getElementById('subscriptionReceiptPreview');
