@@ -156,6 +156,10 @@
             try { state = await timed(auth.getSession(), 3500); } catch (e) {}
             var session = state && state.data && state.data.session;
             if (session && session.user && session.user.id && !session.user.is_anonymous) return session;
+            // A clean null session means the visitor is genuinely signed out.
+            // Do not call /auth/v1/user without a token; it only creates Session not found 403s.
+            if (state && !state.error && state.data && state.data.session === null) return null;
+            // getUser is reserved for a timed-out/errored local session read (e.g. Android WebView storage).
             var verified = null;
             try { verified = await timed(auth.getUser(), 4500); } catch (e) {}
             var user = verified && verified.data && verified.data.user;
@@ -2294,16 +2298,11 @@ async function submitProductOrder() {
         async function verifyOnlineAdmin() {
             if (!supabaseClient || !supabaseClient.auth) return false;
             try {
-                // Refresh نزدیک انقضا را امتحان کن؛ شکست شبکه‌ای این مرحله به‌تنهایی نشست را باطل نمی‌کند.
-                try {
-                    var sess = await withTimeout(supabaseClient.auth.getSession(), 3500, 'session timeout');
-                    if (sess && sess.data && sess.data.session) {
-                        var exp = sess.data.session.expires_at ? (sess.data.session.expires_at * 1000) : 0;
-                        if (exp && exp - Date.now() < 120000) {
-                            await withTimeout(supabaseClient.auth.refreshSession(), 5000, 'refresh timeout');
-                        }
-                    }
-                } catch (eRef) {}
+                // فقط نشست را می‌خوانیم؛ refreshSession دستی می‌تواند با auto-refresh داخلی
+                // هم‌زمان شود و refresh_token_not_found ایجاد کند.
+                var sessionState = await withTimeout(supabaseClient.auth.getSession(), 3500, 'session timeout');
+                if (sessionState && !sessionState.error && sessionState.data &&
+                    sessionState.data.session === null) return false;
 
                 var userResult = await withTimeout(supabaseClient.auth.getUser(), 7000, 'user verification timeout');
                 if (!userResult) return null;
@@ -2346,7 +2345,7 @@ async function submitProductOrder() {
              */
             const STORAGE_KEY = 'kafe_miad_admin_telegram_otp_v7';
 
-            async function invokeAdminTelegram(payload, attempts = 2) {
+            async function invokeAdminTelegram(payload, attempts = 1) {
                 let lastError = null;
                 let lastData = null;
                 let lastDetail = '';
@@ -6182,8 +6181,12 @@ async function submitProductOrder() {
     var phoneEl = document.getElementById('regPhone');
     var pinEl = document.getElementById('regPin');
     var name = nameEl ? (nameEl.value || '').trim() : '';
-    var phone = phoneEl ? (phoneEl.value || '').replace(/\s/g, '').trim() : '';
-    var pin = pinEl ? (pinEl.value || '').trim() : '';
+    function asciiDigits(value){
+      return String(value || '').replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));})
+        .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));});
+    }
+    var phone = phoneEl ? asciiDigits(phoneEl.value).replace(/\s/g, '').trim() : '';
+    var pin = pinEl ? asciiDigits(pinEl.value).trim() : '';
 
     if(mode === 'register' && !name){
       showNotification('لطفاً نام و نام خانوادگی را وارد کنید','error');
@@ -7483,7 +7486,7 @@ document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();h
     if (typeof prev !== 'function') return;
     window.switchAdminTab = function(tab) {
       var r = prev.apply(this, arguments);
-      if (tab === 'messages') setTimeout(function(){ if (typeof loadAdminConversations === 'function') loadAdminConversations(); }, 0);
+      if (tab === 'messages') setTimeout(function(){ if (typeof window.v18LoadAdminMessages === 'function') window.v18LoadAdminMessages(); }, 0);
       if (tab === 'products') setTimeout(function(){ if (typeof window.renderAdminOrders === 'function') window.renderAdminOrders(); }, 0);
       if (tab === 'inbox') setTimeout(function(){ if (typeof window.renderAdminInbox === 'function') window.renderAdminInbox('all'); }, 0);
       if (tab === 'subscriptions') setTimeout(function(){ if (typeof window.renderAdminSubscriptions === 'function') window.renderAdminSubscriptions(); if (typeof window.renderAdminPlanPricesForm === 'function') window.renderAdminPlanPricesForm(); }, 0);
@@ -7860,4 +7863,17 @@ document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();h
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
   else boot();
+})();
+
+
+/* ===== Prevent concurrent admin OTP/session flows ===== */
+(function(){
+ var original=window.toggleAdmin, pending=null;
+ if(typeof original!=='function')return;
+ window.toggleAdmin=function(){
+  if(pending)return pending;
+  var self=this,args=arguments;
+  pending=Promise.resolve().then(function(){return original.apply(self,args);});
+  return pending.finally(function(){pending=null;});
+ };
 })();
