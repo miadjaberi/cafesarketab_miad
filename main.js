@@ -152,10 +152,12 @@
                     });
                 });
             }
-            var state = await timed(auth.getSession(), 3500);
+            var state = null;
+            try { state = await timed(auth.getSession(), 3500); } catch (e) {}
             var session = state && state.data && state.data.session;
             if (session && session.user && session.user.id && !session.user.is_anonymous) return session;
-            var verified = await timed(auth.getUser(), 4500);
+            var verified = null;
+            try { verified = await timed(auth.getUser(), 4500); } catch (e) {}
             var user = verified && verified.data && verified.data.user;
             if (user && user.id && !user.is_anonymous) return { user: user };
             return null;
