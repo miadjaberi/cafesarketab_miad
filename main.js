@@ -2839,7 +2839,7 @@ async function submitProductOrder() {
 
                 try {
                     localStorage.removeItem('cafeUser');
-                    localStorage.removeItem('kafe_miad_admin_telegram_otp_v7');
+                    sessionStorage.removeItem('kafe_miad_admin_telegram_otp_v7');
                 } catch (storageError) {}
 
                 stopAdminHeartbeat();
