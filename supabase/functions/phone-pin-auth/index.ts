@@ -10,6 +10,11 @@ const corsHeaders = {
 function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
+function asciiDigits(value: string) {
+  return String(value || "")
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
 function emailFor(phone: string) { return phone + "@phone.cafemiyad.invalid"; }
 async function rateKey(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -39,8 +44,8 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { return reply(400, { error: "درخواست نامعتبر است." }); }
   const action = String(body.action || "");
   const name = String(body.name || "").trim();
-  const phone = String(body.phone || "").replace(/\s/g, "");
-  const pin = String(body.pin || "");
+  const phone = asciiDigits(String(body.phone || "")).replace(/\s/g, "");
+  const pin = asciiDigits(String(body.pin || ""));
   if (!["register", "login"].includes(action) || !/^09[0-9]{9}$/.test(phone) || !/^\d{8,12}$/.test(pin)) {
     return reply(400, { error: "شماره تماس یا PIN معتبر نیست؛ PIN باید ۸ تا ۱۲ رقم باشد." });
   }
