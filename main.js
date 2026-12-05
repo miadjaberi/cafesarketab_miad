@@ -4575,66 +4575,45 @@ async function submitProductOrder() {
           }
         };
 
-        /* KAFE_NOTIFICATION_REALTIME_V1 — refresh badge/inbox when server notifications change. */
+        /* KAFE_NOTIFICATION_REFRESH_V1 — refresh notifications without changing database publication settings. */
         (function(){
-          var activeClient = null;
-          var activeUserId = null;
-          var channel = null;
-          var syncQueue = Promise.resolve();
-          async function syncNotificationChannel(){
-            var client = window.supabaseClient;
-            if(!client || !client.auth || typeof client.channel !== 'function') return;
-            var state = await client.auth.getSession().catch(function(){ return null; });
-            var user = state && state.data && state.data.session && state.data.session.user;
-            var nextId = user && user.id ? String(user.id) : null;
-            if(activeClient === client && activeUserId === nextId && channel) return;
-            if(channel && activeClient && typeof activeClient.removeChannel === 'function'){
-              try { await activeClient.removeChannel(channel); } catch(e) {}
-            }
-            activeClient = client;
-            activeUserId = nextId;
-            channel = null;
-            if(!nextId) return;
+          var refreshBusy = false;
+          async function refreshVisibleNotifications(){
+            if(refreshBusy || document.hidden === true) return;
+            var app = document.getElementById('app');
+            if(!app || app.style.display === 'none') return;
+            refreshBusy = true;
             try {
-              channel = client.channel('kafe-notifications-' + nextId)
-                .on('postgres_changes', {
-                  event: '*',
-                  schema: 'public',
-                  table: 'notifications',
-                  filter: 'user_id=eq.' + nextId
-                }, function(){
-                  setTimeout(function(){
-                    try { if(typeof window.refreshNotifBadge === 'function') window.refreshNotifBadge(); } catch(e) {}
-                    var sheet = document.getElementById('userNotifSheet');
-                    if(sheet && sheet.classList.contains('open') && typeof window.showNotifications === 'function'){
-                      window.showNotifications();
-                    }
-                    var admin = document.getElementById('adminPanel');
-                    if(admin && admin.classList.contains('active') && typeof window.renderAdminInbox === 'function'){
-                      window.renderAdminInbox('all');
-                    }
-                  }, 0);
-                })
-                .subscribe();
-            } catch(e) { console.warn('Kafe notification realtime', e); channel = null; }
-          }
-          function queueSync(){
-            syncQueue = syncQueue.then(syncNotificationChannel).catch(function(e){
-              console.warn('Kafe notification sync', e);
-            });
-            return syncQueue;
+              if(typeof window.refreshNotifBadge === 'function') await window.refreshNotifBadge();
+              var sheet = document.getElementById('userNotifSheet');
+              if(sheet && sheet.classList.contains('open') && typeof window.showNotifications === 'function'){
+                await window.showNotifications();
+              }
+              var admin = document.getElementById('adminPanel');
+              var inbox = document.getElementById('adminInbox');
+              if(admin && admin.classList.contains('active') && inbox && inbox.classList.contains('active') &&
+                 typeof window.renderAdminInbox === 'function'){
+                await window.renderAdminInbox('all');
+              }
+            } catch(e) { console.warn('Kafe notification refresh', e); }
+            finally { refreshBusy = false; }
           }
           function bind(){
+            window.setInterval(refreshVisibleNotifications, 60000);
+            document.addEventListener('visibilitychange', function(){
+              if(!document.hidden) setTimeout(refreshVisibleNotifications, 700);
+            });
             var client = window.supabaseClient;
-            if(!client || !client.auth) return;
-            try {
-              client.auth.onAuthStateChange(function(event){
-                if(event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION' || event === 'SIGNED_OUT'){
-                  setTimeout(queueSync, 0);
-                }
-              });
-            } catch(e) { console.warn('Kafe notification auth hook', e); }
-            queueSync();
+            if(client && client.auth){
+              try {
+                client.auth.onAuthStateChange(function(event){
+                  if(event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_OUT'){
+                    setTimeout(refreshVisibleNotifications, 0);
+                  }
+                });
+              } catch(e) {}
+            }
+            setTimeout(refreshVisibleNotifications, 1200);
           }
           if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind, {once:true});
           else bind();
