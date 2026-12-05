@@ -2521,11 +2521,18 @@ async function submitProductOrder() {
                     document.body.style.overflow = 'hidden';
                     document.body.style.touchAction = 'none';
                     updateCountdown();
-                    input.oninput = function() { input.value = String(input.value || '').replace(/\D/g, '').slice(0, 6); };
+                    function normalizeOtpDigits(value) {
+                        return String(value || '')
+                            .replace(/[۰-۹]/g, function(d){ return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+                            .replace(/[٠-٩]/g, function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+                            .replace(/\D/g, '')
+                            .slice(0, 6);
+                    }
+                    input.oninput = function() { input.value = normalizeOtpDigits(input.value); };
                     input.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); verifyBtn.click(); } };
                     verifyBtn.onclick = function(e) {
                         e.preventDefault();
-                        const code = String(input.value || '').replace(/\D/g, '').slice(0, 6);
+                        const code = normalizeOtpDigits(input.value);
                         if (!/^\d{6}$/.test(code)) { showNotification('کد باید دقیقاً ۶ رقم باشد.', 'error'); refocus(); return; }
                         finish(code);
                     };
@@ -6187,7 +6194,10 @@ async function submitProductOrder() {
     var phoneEl = document.getElementById('regPhone');
     var pinEl = document.getElementById('regPin');
     var name = nameEl ? (nameEl.value || '').trim() : '';
-    var phone = phoneEl ? (phoneEl.value || '').replace(/\s/g, '').trim() : '';
+    var phone = phoneEl ? String(phoneEl.value || '').trim()
+      .replace(/[۰-۹]/g, function(d){ return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+      .replace(/[٠-٩]/g, function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+      .replace(/\s/g, '') : '';
     var pin = pinEl ? (pinEl.value || '').trim() : '';
 
     if(mode === 'register' && !name){
