@@ -3266,8 +3266,8 @@ async function submitProductOrder() {
                 }
 
                 var products = all.filter(function(p) {
-                    return String(p.id) !== String(id) && String(p.cloudId || '') !== String(id) &&
-                        String(p.id) !== String(victim.id) && String(p.cloudId || '') !== String(victim.cloudId || '');
+                    return String(p.id) !== String(victim.id) &&
+                        (!victim.cloudId || String(p.cloudId || '') !== String(victim.cloudId));
                 });
                 try {
                     var cache = products.map(function(p) {
