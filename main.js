@@ -6959,7 +6959,26 @@ window.v18DeleteAdminConversation=async function(convId){
 
 window.v18OpenAdminConversation=async function(id){currentConversationId=id;var c=sb();if(!c||!(await isAdmin()))return;var card=document.getElementById('v18AdminConversationCard');if(card)card.style.display='block';var header=document.getElementById('v18AdminConversationHeader'),list=document.getElementById('v18AdminMessageList');var row=(window.__v18Conversations||[]).find(function(x){return String(x.id)===String(id);});if(header)header.innerHTML='<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><h4 style="margin:0">💬 '+esc(row&&row.subject||'گفتگو')+'</h4><div style="font-size:.7rem;color:#666;margin-top:5px">کاربر: '+esc(row&&row.user_id||'')+' · وضعیت: '+esc(row&&row.status||'')+'</div></div><button type="button" class="danger" onclick="v18DeleteAdminConversation('+kafeHtmlJsArg(String(id))+')" style="padding:8px 12px;border-radius:8px;border:0;cursor:pointer;background:#a00020;color:#fff;font-size:0.78rem;white-space:nowrap">🗑️ حذف گفتگو</button></div>';
  var r=await c.from('messages').select('id,content,body,text,sender_id,is_from_admin,created_at').eq('conversation_id',id).order('created_at',{ascending:true});if(r.error){if(list)list.innerHTML='<p style="color:#a00020">'+esc(r.error.message)+'</p>';return;}if(list)list.innerHTML=(r.data||[]).map(function(m){var mid=m.id!=null?String(m.id):'';return '<div class="v18-bubble '+(m.is_from_admin?'admin':'user')+'" style="position:relative">'+esc(m.content||m.body||m.text||'')+'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><small>'+esc(m.is_from_admin?'مدیریت':'کاربر')+' · '+esc(fmt(m.created_at))+'</small>'+(mid?'<button type="button" onclick="v18DeleteAdminMessage('+kafeHtmlJsArg(mid)+','+kafeHtmlJsArg(String(id))+')" style="padding:2px 8px;font-size:0.7rem;border-radius:6px;border:1px solid rgba(160,0,32,0.5);background:rgba(160,0,32,0.15);color:#c00;cursor:pointer">حذف پیام</button>':'')+'</div></div>';}).join('')||'<p style="color:#666">پیامی وجود ندارد.</p>';if(list)list.scrollTop=list.scrollHeight;};
-window.v18SendAdminReply=async function(){var c=sb(),ses=await session(),input=document.getElementById('v18AdminReply'),text=(input&&input.value||'').trim();if(!c||!ses||!(await isAdmin())){showNotification('❌ دسترسی مدیریت ندارید','error');return;}if(!currentConversationId||!text){showNotification('متن پاسخ را وارد کنید','error');return;}try{var cr=await c.from('conversations').select('user_id,subject').eq('id',currentConversationId).single();if(cr.error)throw cr.error;var prof=await profileFor(cr.data.user_id);var mr=await c.from('messages').insert([{conversation_id:currentConversationId,sender_id:ses.user.id,content:text,body:text,text:text,is_from_admin:true,type:'other',type_name:'پاسخ مدیریت',subject:cr.data.subject||'پاسخ مدیریت',status:'پاسخ داده شد'}]).select('id').single();if(mr.error)throw mr.error;var ur=await c.from('conversations').update({updated_at:new Date().toISOString(),status:'open'}).eq('id',currentConversationId);if(ur.error)throw ur.error;await c.from('notifications').insert([{user_id:cr.data.user_id,user_phone:prof&&prof.phone||null,user_name:prof&&prof.name||null,message:'پاسخ جدید مدیریت برای شما ثبت شد.',type:'message',read:false,related_id:String(currentConversationId),action_url:null}]);input.value='';showNotification('✅ پاسخ در سرور ثبت شد');await window.v18OpenAdminConversation(currentConversationId);}catch(e){console.error('V18 admin reply',e);showNotification('❌ ثبت پاسخ ناموفق بود: '+(e.message||e),'error');}};
+window.v18SendAdminReply=async function(){
+ var c=sb(),ses=await session(),input=document.getElementById('v18AdminReply'),text=(input&&input.value||'').trim();
+ if(!c||!ses||!(await isAdmin())){showNotification('❌ دسترسی مدیریت ندارید','error');return;}
+ if(!currentConversationId||!text){showNotification('متن پاسخ را وارد کنید','error');return;}
+ try{
+  var cr=await c.from('conversations').select('user_id,subject').eq('id',currentConversationId).single();
+  if(cr.error)throw cr.error;
+  var mr=await c.from('messages').insert([{conversation_id:currentConversationId,sender_id:ses.user.id,content:text,body:text,text:text,is_from_admin:true,type:'other',type_name:'پاسخ مدیریت',subject:cr.data.subject||'پاسخ مدیریت',status:'پاسخ داده شد'}]).select('id').single();
+  if(mr.error)throw mr.error;
+  // trg_message_participant_notifications اعلان پاسخ را در همان درج پیام ثبت می‌کند؛ اعلان دوم نساز.
+  var ur=await c.from('conversations').update({updated_at:new Date().toISOString(),status:'open'}).eq('id',currentConversationId);
+  if(ur.error)throw ur.error;
+  input.value='';
+  showNotification('✅ پاسخ در سرور ثبت شد و اعلان برای کاربر ایجاد شد');
+  await window.v18OpenAdminConversation(currentConversationId);
+ }catch(e){
+  console.error('V18 admin reply',e);
+  showNotification('❌ ثبت پاسخ ناموفق بود: '+(e.message||e),'error');
+ }
+};
 window.v18CloseConversation=async function(){var c=sb();if(!c||!(await isAdmin())||!currentConversationId)return;try{var r=await c.from('conversations').update({status:'closed',updated_at:new Date().toISOString()}).eq('id',currentConversationId);if(r.error)throw r.error;showNotification('🔒 گفتگو بسته شد');await window.v18OpenAdminConversation(currentConversationId);}catch(e){showNotification('❌ بستن گفتگو ناموفق بود: '+(e.message||e),'error');}};
 window.v18LoadAdminMessages=loadAdminConversations;
 /* switchAdminTab messages hook merged into final production wrapper */
