@@ -118,9 +118,8 @@
         async function ensureSupabaseSession() {
             if (!supabaseClient) return null;
             try {
-                var current = await supabaseClient.auth.getSession();
-                var session = current && current.data && current.data.session;
-                if (!session || !session.user || session.user.is_anonymous) return null;
+                var session = await window.kafeGetAuthState();
+                if (!session || !session.user || !session.user.id) return null;
                 _sbAnonReady = true;
                 return session;
             } catch (e) {
@@ -128,6 +127,46 @@
                 return null;
             }
         }
+        /* Shared online auth recovery for all user/admin data flows. */
+        window.kafeGetAuthState = async function kafeGetAuthState() {
+            if (!window.supabaseClient || !window.supabaseClient.auth) return null;
+            var auth = window.supabaseClient.auth;
+            function timed(promise, ms) {
+                return new Promise(function(resolve) {
+                    var settled = false;
+                    var timer = setTimeout(function() {
+                        if (settled) return;
+                        settled = true;
+                        resolve(null);
+                    }, ms);
+                    Promise.resolve(promise).then(function(value) {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        resolve(value);
+                    }).catch(function() {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        resolve(null);
+                    });
+                });
+            }
+            var state = null;
+            try { state = await timed(auth.getSession(), 3500); } catch (e) {}
+            var session = state && state.data && state.data.session;
+            if (session && session.user && session.user.id && !session.user.is_anonymous) return session;
+            // A clean null session means the visitor is genuinely signed out.
+            // Do not call /auth/v1/user without a token; it only creates Session not found 403s.
+            if (state && !state.error && state.data && state.data.session === null) return null;
+            // getUser is reserved for a timed-out/errored local session read (e.g. Android WebView storage).
+            var verified = null;
+            try { verified = await timed(auth.getUser(), 4500); } catch (e) {}
+            var user = verified && verified.data && verified.data.user;
+            if (user && user.id && !user.is_anonymous) return { user: user };
+            return null;
+        };
+
         async function sbUploadSubscriptionReceipt(file, userId) {
             if (!supabaseClient || !file || !userId) throw new Error('اطلاعات بارگذاری فیش کامل نیست.');
             var mime=file.type||'application/octet-stream';
@@ -141,8 +180,7 @@
         async function sbUploadReceipt(data, localOrderId) {
             if (!supabaseClient || !data) return null;
             try {
-                var current = await supabaseClient.auth.getSession();
-                var session = current && current.data && current.data.session;
+                var session = await window.kafeGetAuthState();
                 if (!session || !session.user) {
                     throw new Error('نشست کاربر معتبر نیست؛ ابتدا وارد حساب شوید.');
                 }
@@ -180,9 +218,9 @@
         async function sbPullAdminData() {
             if (!supabaseClient) return false;
             try {
-                var session = await supabaseClient.auth.getSession();
-                if (!session.data || !session.data.session) return false;
-                var uid = session.data.session.user.id;
+                var session = await window.kafeGetAuthState();
+                if (!session || !session.user) return false;
+                var uid = session.user.id;
                 var prof = await supabaseClient.from('profiles').select('role').eq('id', uid).maybeSingle();
                 if (prof.error || !prof.data || prof.data.role !== 'admin') return false;
                 var cloudOrders = await supabaseClient.from('orders').select('*').order('created_at',{ascending:false}).limit(200);
@@ -1353,8 +1391,7 @@ async function submitProductOrder() {
                 status: 'در انتظار تایید فیش',
                 date: new Date().toLocaleString('fa-IR')
             };
-            var authState = await supabaseClient.auth.getSession();
-            var session = authState && authState.data && authState.data.session;
+            var session = await window.kafeGetAuthState();
             if (!session || !session.user) {
                 showNotification('❌ ابتدا وارد حساب کاربری شوید؛ سفارش ثبت نشد', 'error');
                 return;
@@ -2251,35 +2288,40 @@ async function submitProductOrder() {
             return String(p).replace(/\u200c/g, '').replace(/\s+/g, ' ').trim();
         }
 
+        function isTransientAdminAuthError(error) {
+            var status = Number(error && (error.status || error.statusCode || error.codeStatus));
+            var message = String(error && (error.message || error) || '');
+            return status === 0 || status >= 500 ||
+                /timeout|timed out|failed to fetch|network|connection|temporar|abort/i.test(message);
+        }
+
         async function verifyOnlineAdmin() {
             if (!supabaseClient || !supabaseClient.auth) return false;
             try {
-                // تلاش برای تازه‌سازی session قبل از بررسی نقش
-                try {
-                    var sess = await supabaseClient.auth.getSession();
-                    if (sess && sess.data && sess.data.session) {
-                        var exp = sess.data.session.expires_at ? (sess.data.session.expires_at * 1000) : 0;
-                        if (exp && exp - Date.now() < 120000) {
-                            await supabaseClient.auth.refreshSession();
-                        }
-                    }
-                } catch (eRef) { /* ignore refresh errors */ }
+                // فقط نشست را می‌خوانیم؛ refreshSession دستی می‌تواند با auto-refresh داخلی
+                // هم‌زمان شود و refresh_token_not_found ایجاد کند.
+                var sessionState = await withTimeout(supabaseClient.auth.getSession(), 3500, 'session timeout');
+                if (sessionState && !sessionState.error && sessionState.data &&
+                    sessionState.data.session === null) return false;
 
-                var userResult = await supabaseClient.auth.getUser();
-                var user = userResult && userResult.data && userResult.data.user;
-                if (userResult && userResult.error) return false;
+                var userResult = await withTimeout(supabaseClient.auth.getUser(), 7000, 'user verification timeout');
+                if (!userResult) return null;
+                if (userResult.error) return isTransientAdminAuthError(userResult.error) ? null : false;
+                var user = userResult.data && userResult.data.user;
                 if (!user || !user.id || user.is_anonymous) return false;
 
-                var prof = await supabaseClient
-                    .from('profiles')
-                    .select('role')
-                    .eq('id', user.id)
-                    .maybeSingle();
-
-                return !!(prof && !prof.error && prof.data && prof.data.role === 'admin');
+                var prof = await withTimeout(
+                    supabaseClient.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+                    7000,
+                    'admin profile timeout'
+                );
+                if (!prof) return null;
+                if (prof.error) return isTransientAdminAuthError(prof.error) ? null : false;
+                if (!prof.data) return false;
+                return prof.data.role === 'admin';
             } catch (e) {
                 console.warn('verifyOnlineAdmin', e);
-                return false;
+                return isTransientAdminAuthError(e) ? null : false;
             }
         }
 
@@ -2295,7 +2337,7 @@ async function submitProductOrder() {
 
             /*
              * V7 REAL ONLINE:
-             * The deployed server function is `admin-telegram-otp` version 1.
+             * The deployed server function is `admin-telegram-otp` version 3.
              * Contract:
              *   request -> { ok, challengeId, expiresIn }
              *   verify  -> { ok, access_token, refresh_token }
@@ -2303,7 +2345,7 @@ async function submitProductOrder() {
              */
             const STORAGE_KEY = 'kafe_miad_admin_telegram_otp_v7';
 
-            async function invokeAdminTelegram(payload, attempts = 2) {
+            async function invokeAdminTelegram(payload, attempts = 1) {
                 let lastError = null;
                 let lastData = null;
                 let lastDetail = '';
@@ -2327,6 +2369,13 @@ async function submitProductOrder() {
                                 lastDetail = await ctx.text();
                             }
                         } catch (_) {}
+
+                        // پاسخ‌های قطعی 4xx مانند محدودیت 429 را دوباره ارسال نکن.
+                        const responseStatus = Number(
+                            (lastError && lastError.context && lastError.context.status) ||
+                            (lastError && lastError.status) || 0
+                        );
+                        if (responseStatus >= 400 && responseStatus < 500) break;
 
                     } catch (e) {
                         lastError = e;
@@ -2584,9 +2633,14 @@ async function submitProductOrder() {
 
                 clearPending();
 
-                if (!(await verifyOnlineAdmin())) {
+                var adminVerification = await verifyOnlineAdmin();
+                if (adminVerification === false) {
                     try { await supabaseClient.auth.signOut(); } catch (_) {}
                     showNotification('این حساب دسترسی مدیریت ندارد.', 'error');
+                    return false;
+                }
+                if (adminVerification === null) {
+                    showNotification('کد تأیید شد، اما بررسی نقش مدیریت به‌دلیل اختلال ارتباط کامل نشد؛ نشست حفظ شد. چند لحظه بعد دوباره تلاش کنید.', 'error');
                     return false;
                 }
 
@@ -2630,7 +2684,11 @@ async function submitProductOrder() {
 
             // ابتدا Session فعلی مدیر بررسی می‌شود؛ در صورت نبودن مدیر معتبر، OTP تلگرام اجرا می‌شود.
             var ok = await verifyOnlineAdmin();
-            if (!ok) ok = await signInOrBootstrapAdmin();
+            if (ok === null) {
+                showNotification('ارتباط با سرور برای بررسی نشست مدیریت ناپایدار است؛ چند لحظه بعد دوباره تلاش کنید.', 'error');
+                return;
+            }
+            if (ok === false) ok = await signInOrBootstrapAdmin();
             if (!ok) return;
 
             // بعد از احراز موفق، UI اصلی فعال می‌شود.
@@ -2648,8 +2706,8 @@ async function submitProductOrder() {
 
             // نام و اطلاعات مدیر فقط از پروفایل واقعی Supabase خوانده می‌شود.
             try {
-                var sessionNow = await supabaseClient.auth.getSession();
-                var uNow = sessionNow && sessionNow.data && sessionNow.data.session && sessionNow.data.session.user;
+                var authStateNow = await window.kafeGetAuthState();
+                var uNow = authStateNow && authStateNow.user;
                 if (uNow) {
                     var pNow = await supabaseClient.from('profiles').select('id,name,phone,role').eq('id', uNow.id).maybeSingle();
                     if (pNow && !pNow.error && pNow.data && typeof updateUserDisplay === 'function') {
@@ -2671,8 +2729,8 @@ async function submitProductOrder() {
             if(!supabaseClient) return false;
             try{
                 if(!(await verifyOnlineAdmin())) return false;
-                var ses=await supabaseClient.auth.getSession();
-                if(!ses.data||!ses.data.session)return false;
+                var ses=await window.kafeGetAuthState();
+                if(!ses||!ses.user)return false;
                 var r=await supabaseClient.from('app_settings').upsert([{key:'admin:'+key,value:value,updated_at:new Date().toISOString()}],{onConflict:'key'});
                 if(r.error){console.warn('cloudSaveAdminSetting',r.error);return false}
                 return true;
@@ -2699,11 +2757,12 @@ async function submitProductOrder() {
                         stopAdminHeartbeat();
                         return;
                     }
-                    if (!(await verifyOnlineAdmin())) {
+                    var adminState = await verifyOnlineAdmin();
+                    if (adminState === false) {
                         stopAdminHeartbeat();
                         closeAdmin();
                         if (typeof showNotification === 'function') {
-                            showNotification('نشست مدیریت منقضی شد؛ پنل بسته شد.', 'error');
+                            showNotification('نشست مدیریت نامعتبر یا منقضی شد؛ پنل بسته شد.', 'error');
                         }
                     }
                 } catch (e) {
@@ -2721,7 +2780,13 @@ async function submitProductOrder() {
                 return false;
             }
             var ok = await verifyOnlineAdmin();
-            if (!ok) {
+            if (ok === null) {
+                if (!silent && typeof showNotification === 'function') {
+                    showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error');
+                }
+                return false;
+            }
+            if (ok === false) {
                 stopAdminHeartbeat();
                 closeAdmin();
                 if (!silent && typeof showNotification === 'function') {
@@ -2734,19 +2799,7 @@ async function submitProductOrder() {
 
         async function openAdmin() {
             if (!(await requireAdminOrClose(false))) return false;
-            // دوباره session را از auth بخوان — فقط token واقعی
-            try {
-                var ses = await supabaseClient.auth.getSession();
-                if (!ses || !ses.data || !ses.data.session || !ses.data.session.access_token) {
-                    closeAdmin();
-                    showNotification('نشست مدیریت یافت نشد.', 'error');
-                    return false;
-                }
-            } catch (eSes) {
-                closeAdmin();
-                showNotification('بررسی نشست مدیریت ناموفق بود.', 'error');
-                return false;
-            }
+            // requireAdminOrClose با getUser معتبر و نقش پروفایل، نشست مدیر را بررسی کرده است.
             var panel=document.getElementById('adminPanel');
             if (panel) {
                 panel.style.display = 'block';
@@ -2775,8 +2828,54 @@ async function submitProductOrder() {
             }
             try { document.body.style.overflow = ''; } catch (e) {}
         }
+
         window.openAdmin = openAdmin;
         window.closeAdmin = closeAdmin;
+
+        // خروج واقعی مدیر: فقط بستن پنل کافی نیست؛ نشست محلی Supabase هم خاتمه می‌یابد.
+        window.logoutAdmin = async function logoutAdmin() {
+            var button = document.querySelector('#adminPanel .admin-logout');
+            if (button) button.disabled = true;
+            try {
+                if (!window.supabaseClient || !window.supabaseClient.auth) {
+                    throw new Error('سرویس احراز هویت در دسترس نیست.');
+                }
+                var signedOut = await window.supabaseClient.auth.signOut({ scope: 'local' });
+                if (signedOut && signedOut.error) throw signedOut.error;
+
+                try {
+                    localStorage.removeItem('cafeUser');
+                    sessionStorage.removeItem('kafe_miad_admin_telegram_otp_v7');
+                } catch (storageError) {}
+
+                stopAdminHeartbeat();
+                closeAdmin();
+                var app = document.getElementById('app');
+                var register = document.getElementById('registerScreen');
+                if (app) app.style.display = 'none';
+                if (register) {
+                    register.classList.remove('hidden', 'active');
+                    register.style.display = 'flex';
+                }
+                if (window.phonePinAuthMode === 'login' && typeof window.togglePhonePinMode === 'function') {
+                    window.togglePhonePinMode();
+                }
+                var pin = document.getElementById('regPin');
+                if (pin) pin.value = '';
+                if (typeof showNotification === 'function') {
+                    showNotification('از حساب مدیریت خارج شدید؛ برای ورود کاربر، شماره و PIN را وارد کنید.');
+                }
+                return true;
+            } catch (error) {
+                console.error('logoutAdmin', error);
+                if (typeof showNotification === 'function') {
+                    showNotification('خروج امن مدیریت تأیید نشد: ' + (error && error.message ? error.message : 'خطای نامشخص'), 'error');
+                }
+                return false;
+            } finally {
+                if (button) button.disabled = false;
+            }
+        };
 
 
         function switchAdminTab(tabId) {
@@ -2784,10 +2883,12 @@ async function submitProductOrder() {
             var sensitive = {settings:1, products:1, otp:1, users:1, messages:1, modals:1, media:1, inbox:1};
             if (sensitive[tabId]) {
                 verifyOnlineAdmin().then(function(ok){
-                    if (!ok) {
+                    if (ok === false) {
                         stopAdminHeartbeat();
                         closeAdmin();
                         if (typeof showNotification === 'function') showNotification('نشست مدیریت نامعتبر است.', 'error');
+                    } else if (ok === null && typeof showNotification === 'function') {
+                        showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error');
                     }
                 }).catch(function(){});
             }
@@ -3744,7 +3845,8 @@ async function submitProductOrder() {
         window.saveAdminSettings = async function saveAdminSettings() {
             if (typeof verifyOnlineAdmin === 'function') {
                 var okA = await verifyOnlineAdmin();
-                if (!okA) { showNotification('فقط مدیر واردشده می‌تواند تنظیمات پرداخت را ذخیره کند', 'error'); return; }
+                if (okA === null) { showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error'); return; }
+                if (okA === false) { showNotification('فقط مدیر واردشده می‌تواند تنظیمات پرداخت را ذخیره کند', 'error'); return; }
             }
             var s = {};
             try { s = JSON.parse(localStorage.getItem('cafeSettings') || '{}'); } catch (e) { s = {}; }
@@ -4428,11 +4530,18 @@ async function submitProductOrder() {
           }
         };
 
+        async function getNotificationUser(){
+          if(!window.supabaseClient || !window.supabaseClient.auth) return null;
+          try {
+            var state = await window.kafeGetAuthState();
+            return state && state.user ? state.user : null;
+          } catch(e) { return null; }
+        }
+
         window.refreshNotifBadge = async function refreshNotifBadge(){
           try {
             if (!window.supabaseClient) return 0;
-            var sr = await supabaseClient.auth.getSession();
-            var user = sr && sr.data && sr.data.session && sr.data.session.user;
+            var user = await getNotificationUser();
             if (!user) {
               var b0 = document.getElementById('notifBadge');
               var btn0 = document.getElementById('notifBellBtn');
@@ -4461,8 +4570,7 @@ async function submitProductOrder() {
 
         window.loadMyNotifications = async function loadMyNotifications(){
           if (!window.supabaseClient) return [];
-          var sr = await supabaseClient.auth.getSession();
-          var user = sr && sr.data && sr.data.session && sr.data.session.user;
+          var user = await getNotificationUser();
           if (!user) return [];
           var r = await supabaseClient.from('notifications')
             .select('id,message,type,read,created_at,created_at_ts,related_id,action_url,user_name')
@@ -4575,6 +4683,50 @@ async function submitProductOrder() {
           }
         };
 
+        /* KAFE_NOTIFICATION_REFRESH_V1 — refresh notifications without changing database publication settings. */
+        (function(){
+          var refreshBusy = false;
+          async function refreshVisibleNotifications(){
+            if(refreshBusy || document.hidden === true) return;
+            var app = document.getElementById('app');
+            if(!app || app.style.display === 'none') return;
+            refreshBusy = true;
+            try {
+              if(typeof window.refreshNotifBadge === 'function') await window.refreshNotifBadge();
+              var sheet = document.getElementById('userNotifSheet');
+              if(sheet && sheet.classList.contains('open') && typeof window.showNotifications === 'function'){
+                await window.showNotifications();
+              }
+              var admin = document.getElementById('adminPanel');
+              var inbox = document.getElementById('adminInbox');
+              if(admin && admin.classList.contains('active') && inbox && inbox.classList.contains('active') &&
+                 typeof window.renderAdminInbox === 'function'){
+                await window.renderAdminInbox('all');
+              }
+            } catch(e) { console.warn('Kafe notification refresh', e); }
+            finally { refreshBusy = false; }
+          }
+          function bind(){
+            window.setInterval(refreshVisibleNotifications, 60000);
+            document.addEventListener('visibilitychange', function(){
+              if(!document.hidden) setTimeout(refreshVisibleNotifications, 700);
+            });
+            var client = window.supabaseClient;
+            if(client && client.auth){
+              try {
+                client.auth.onAuthStateChange(function(event){
+                  if(event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_OUT'){
+                    setTimeout(refreshVisibleNotifications, 0);
+                  }
+                });
+              } catch(e) {}
+            }
+            setTimeout(refreshVisibleNotifications, 1200);
+          }
+          if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind, {once:true});
+          else bind();
+        })();
+
         window.renderAdminInbox = async function renderAdminInbox(filter){
           var box = document.getElementById('adminInboxList');
           if (!box) return;
@@ -4584,11 +4736,15 @@ async function submitProductOrder() {
               box.innerHTML = '<p style="color:#b00020">اتصال سرور نیست</p>';
               return;
             }
-            var isAdm = false;
+            var adminState = false;
             try {
-              if (typeof verifyOnlineAdmin === 'function') isAdm = !!(await verifyOnlineAdmin());
+              if (typeof verifyOnlineAdmin === 'function') adminState = await verifyOnlineAdmin();
             } catch (eA) {}
-            if (!isAdm) {
+            if (adminState === null) {
+              box.innerHTML = '<p style="color:#8a6a18">ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.</p>';
+              return;
+            }
+            if (adminState !== true) {
               box.innerHTML = '<p style="color:#b00020">دسترسی مدیریت لازم است</p>';
               return;
             }
@@ -4653,8 +4809,8 @@ async function submitProductOrder() {
             }
 
             if (filter === 'all' || filter === 'unread') {
-              var srSess = await supabaseClient.auth.getSession();
-              var me = srSess && srSess.data && srSess.data.session && srSess.data.session.user;
+              var authState = await window.kafeGetAuthState();
+              var me = authState && authState.user;
               if (me) {
                 var nq = await supabaseClient.from('notifications')
                   .select('id,message,type,read,created_at,created_at_ts,related_id')
@@ -5112,8 +5268,7 @@ async function submitProductOrder() {
           if(btn){btn.disabled=true;btn.dataset.sending='1';btn.textContent='⏳ در حال ارسال و ثبت روی سرور...';btn.style.opacity='1';}
           if(st)st.textContent='لطفاً صبر کنید؛ فیش در سرور بارگذاری و درخواست ثبت می‌شود.';
           try{
-            var authState=await supabaseClient.auth.getSession();
-            var session=authState&&authState.data&&authState.data.session;
+            var session=await window.kafeGetAuthState();
             if(!session||!session.user)throw new Error('ابتدا وارد حساب کاربری شوید؛ ثبت اشتراک انجام نشد.');
             var path=await sbUploadSubscriptionReceipt(receipt,session.user.id);
             var planObj=(window.getPlanByDays&&window.getPlanByDays(days))||null;var planAmount=planObj?Number(planObj.price)||0:(window._subscriptionSelectedPlanPrice||0);var row={user_id:session.user.id,name:name,phone:phone,plan:plan,plan_id:String(days),plan_days:days,amount:planAmount||null,receipt_path:path,status:'pending',receipt_note:'',created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
@@ -5229,7 +5384,7 @@ async function submitProductOrder() {
             var u={};try{u=JSON.parse(localStorage.getItem('cafeUser')||'{}')}catch(e){}
             var r=await supabaseClient.from('subscriptions').select('*').eq('code',code).eq('active',true).maybeSingle();
             if(r.error||!r.data){showNotification('کد نامعتبر یا منقضی است','error');return}
-            if(r.data.user_id && r.data.user_id!==(await ensureSupabaseSession()).user.id){showNotification('این کد برای کاربر دیگری صادر شده است','error');return}
+            if(r.data.user_id){var activeSession=await ensureSupabaseSession();if(!activeSession||!activeSession.user||activeSession.user.id!==r.data.user_id){showNotification('برای فعال‌سازی این کد باید با حساب دریافت‌کننده وارد شوید.','error');return}}
             await supabaseClient.from('subscriptions').update({used:true,active:false,updated_at:new Date().toISOString()}).eq('id',r.data.id);
             var exp=r.data.expiry_date||new Date(Date.now()+Number(r.data.days||1)*86400000).toISOString();
             localStorage.setItem('userSubscription',JSON.stringify({active:true,expiry:exp,plan:r.data.plan||'otp'}));
@@ -5283,7 +5438,8 @@ async function submitProductOrder() {
         window.generateAdminOTP = async function generateAdminOTP() {
             if (typeof verifyOnlineAdmin === 'function') {
                 var okAd = await verifyOnlineAdmin();
-                if (!okAd) { showNotification('فقط مدیر واردشده می‌تواند OTP بسازد', 'error'); return; }
+                if (okAd === null) { showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error'); return; }
+                if (okAd === false) { showNotification('فقط مدیر واردشده می‌تواند OTP بسازد', 'error'); return; }
             }
             var code = String(Math.floor(100000 + Math.random() * 900000));
             var uses = parseInt((document.getElementById('otpUsesInput') || {}).value, 10) || 1;
@@ -6025,8 +6181,12 @@ async function submitProductOrder() {
     var phoneEl = document.getElementById('regPhone');
     var pinEl = document.getElementById('regPin');
     var name = nameEl ? (nameEl.value || '').trim() : '';
-    var phone = phoneEl ? (phoneEl.value || '').replace(/\s/g, '').trim() : '';
-    var pin = pinEl ? (pinEl.value || '').trim() : '';
+    function asciiDigits(value){
+      return String(value || '').replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));})
+        .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));});
+    }
+    var phone = phoneEl ? asciiDigits(phoneEl.value).replace(/\s/g, '').trim() : '';
+    var pin = pinEl ? asciiDigits(pinEl.value).trim() : '';
 
     if(mode === 'register' && !name){
       showNotification('لطفاً نام و نام خانوادگی را وارد کنید','error');
@@ -6055,22 +6215,43 @@ async function submitProductOrder() {
       // اگر نشست ناشناس قدیمی هنوز روی همین دستگاه موجود است، فقط همان نشست را برای مهاجرت امن می‌فرستیم.
       var legacyAccessToken = '';
       try {
-        var currentAuthState = await supabaseClient.auth.getSession();
+        // نشست قدیمی فقط برای مهاجرت لازم است؛ نباید گیرکردن getSession ورود عادی را متوقف کند.
+        var currentAuthState = await new Promise(function(resolve) {
+          var settled = false;
+          var timer = setTimeout(function(){ finish(null); }, 1500);
+          function finish(value) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(value);
+          }
+          try {
+            Promise.resolve(supabaseClient.auth.getSession()).then(finish, function(){ finish(null); });
+          } catch (sessionReadError) { finish(null); }
+        });
         legacyAccessToken = currentAuthState && currentAuthState.data && currentAuthState.data.session
           ? currentAuthState.data.session.access_token || '' : '';
       } catch(sessionReadError) {}
       var authHeaders = {'Content-Type':'application/json','apikey':SUPABASE_KEY};
       if (legacyAccessToken) authHeaders.Authorization = 'Bearer ' + legacyAccessToken;
-      var response = await fetch(SUPABASE_URL + '/functions/v1/phone-pin-auth',{
-        method:'POST',
-        headers:authHeaders,
-        body:JSON.stringify({
-          action: mode,
-          name: mode === 'register' ? name : '',
-          phone: phone,
-          pin: pin
-        })
-      });
+      var requestController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var requestTimer = requestController ? setTimeout(function(){ requestController.abort(); }, 15000) : null;
+      var response;
+      try {
+        response = await fetch(SUPABASE_URL + '/functions/v1/phone-pin-auth',{
+          method:'POST',
+          headers:authHeaders,
+          body:JSON.stringify({
+            action: mode,
+            name: mode === 'register' ? name : '',
+            phone: phone,
+            pin: pin
+          }),
+          signal: requestController ? requestController.signal : undefined
+        });
+      } finally {
+        if (requestTimer) clearTimeout(requestTimer);
+      }
       var result = null;
       try { result = await response.json(); } catch(parseError) {}
       if(!response.ok){
@@ -6154,36 +6335,21 @@ async function submitProductOrder() {
   refreshOnlineData().catch(function(e){ console.warn('online sync', e); });
   console.log('✅ Kafe Miad Stage 2 online connection loaded');
 
-/* Soft offline banner */
+/* Online-only connection status banner — never open app tools while offline. */
 (function(){
-  function syncOfflineUi(){
+  function syncOnlineStatus(){
     var online = typeof navigator !== 'undefined' ? navigator.onLine : true;
     var ban = document.getElementById('offlineBanner');
-    if (ban) ban.style.display = online ? 'none' : 'block';
+    if (ban) {
+      ban.style.display = online ? 'none' : 'block';
+      if (!online) ban.textContent = '📡 اتصال اینترنت قطع شده است؛ این نسخه فقط آنلاین کار می‌کند. پس از برقراری اتصال دوباره تلاش کنید.';
+    }
     try { document.body.classList.toggle('is-offline', !online); } catch (e) {}
   }
-  window.addEventListener('online', syncOfflineUi);
-  window.addEventListener('offline', syncOfflineUi);
-
-  window.addEventListener('offline', function(){
-    try {
-      var termsOk = false;
-      try { termsOk = localStorage.getItem('kafeTermsAccepted') === '1'; } catch (e) {}
-      var app = document.getElementById('app');
-      var appVisible = app && app.style.display !== 'none' && !app.classList.contains('hidden');
-      if (termsOk && !appVisible && typeof window.enterAppForLocalModals === 'function') {
-        window.enterAppForLocalModals('اتصال قطع شد — از دکمه وسط منو مودال‌ها را باز کنید');
-      }
-      var ban = document.getElementById('offlineBanner');
-      if (ban) {
-        ban.style.display = 'block';
-        ban.textContent = '📡 حالت آفلاین — از دکمه وسط «منو» مودال‌های محاسباتی را باز کنید';
-      }
-    } catch (eOff) {}
-  });
-
-  document.addEventListener('DOMContentLoaded', syncOfflineUi);
-  setTimeout(syncOfflineUi, 500);
+  window.addEventListener('online', syncOnlineStatus);
+  window.addEventListener('offline', syncOnlineStatus);
+  document.addEventListener('DOMContentLoaded', syncOnlineStatus);
+  setTimeout(syncOnlineStatus, 500);
 })();
 
   try { if (typeof window.refreshNotifBadge === 'function') window.refreshNotifBadge(); } catch (eBadge) {}
@@ -6491,7 +6657,7 @@ window.calculateMarriageAge = function calculateMarriageAge(){
 (function(){
   async function getSessionUser(){
     if(!window.supabaseClient)return null;
-    try{var r=await supabaseClient.auth.getSession();return r.data&&r.data.session&&r.data.session.user||null;}catch(e){return null;}
+    try{var state=await window.kafeGetAuthState();return state&&state.user||null;}catch(e){return null;}
   }
   function escN(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
   function showOperationalModal(n){
@@ -6811,7 +6977,10 @@ var sb=function(){return window.supabaseClient||window.v12Supabase||null};
 var currentConversationId=null;
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
 function fmt(v){try{return v?new Date(v).toLocaleString('fa-IR'):'';}catch(e){return String(v||'');}}
-async function session(){var c=sb();if(!c)return null;try{var r=await c.auth.getSession();return r.data&&r.data.session||null;}catch(e){return null;}}
+async function session(){
+ var c=sb();if(!c)return null;
+ try{return window.kafeGetAuthState?await window.kafeGetAuthState():null;}catch(e){return null;}
+}
 async function profileFor(uid){var c=sb();if(!c||!uid)return null;try{var r=await c.from('profiles').select('name,phone').eq('id',uid).maybeSingle();return r.data||null;}catch(e){return null;}}
 function setStatus(t,err){var x=document.getElementById('v18MessageStatus');if(x){x.textContent=t;x.style.color=err?'#a00020':'';}}
 async function loadUserMessages(){
@@ -6888,11 +7057,72 @@ window.v18DeleteAdminConversation=async function(convId){
 
 window.v18OpenAdminConversation=async function(id){currentConversationId=id;var c=sb();if(!c||!(await isAdmin()))return;var card=document.getElementById('v18AdminConversationCard');if(card)card.style.display='block';var header=document.getElementById('v18AdminConversationHeader'),list=document.getElementById('v18AdminMessageList');var row=(window.__v18Conversations||[]).find(function(x){return String(x.id)===String(id);});if(header)header.innerHTML='<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><h4 style="margin:0">💬 '+esc(row&&row.subject||'گفتگو')+'</h4><div style="font-size:.7rem;color:#666;margin-top:5px">کاربر: '+esc(row&&row.user_id||'')+' · وضعیت: '+esc(row&&row.status||'')+'</div></div><button type="button" class="danger" onclick="v18DeleteAdminConversation('+kafeHtmlJsArg(String(id))+')" style="padding:8px 12px;border-radius:8px;border:0;cursor:pointer;background:#a00020;color:#fff;font-size:0.78rem;white-space:nowrap">🗑️ حذف گفتگو</button></div>';
  var r=await c.from('messages').select('id,content,body,text,sender_id,is_from_admin,created_at').eq('conversation_id',id).order('created_at',{ascending:true});if(r.error){if(list)list.innerHTML='<p style="color:#a00020">'+esc(r.error.message)+'</p>';return;}if(list)list.innerHTML=(r.data||[]).map(function(m){var mid=m.id!=null?String(m.id):'';return '<div class="v18-bubble '+(m.is_from_admin?'admin':'user')+'" style="position:relative">'+esc(m.content||m.body||m.text||'')+'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><small>'+esc(m.is_from_admin?'مدیریت':'کاربر')+' · '+esc(fmt(m.created_at))+'</small>'+(mid?'<button type="button" onclick="v18DeleteAdminMessage('+kafeHtmlJsArg(mid)+','+kafeHtmlJsArg(String(id))+')" style="padding:2px 8px;font-size:0.7rem;border-radius:6px;border:1px solid rgba(160,0,32,0.5);background:rgba(160,0,32,0.15);color:#c00;cursor:pointer">حذف پیام</button>':'')+'</div></div>';}).join('')||'<p style="color:#666">پیامی وجود ندارد.</p>';if(list)list.scrollTop=list.scrollHeight;};
-window.v18SendAdminReply=async function(){var c=sb(),ses=await session(),input=document.getElementById('v18AdminReply'),text=(input&&input.value||'').trim();if(!c||!ses||!(await isAdmin())){showNotification('❌ دسترسی مدیریت ندارید','error');return;}if(!currentConversationId||!text){showNotification('متن پاسخ را وارد کنید','error');return;}try{var cr=await c.from('conversations').select('user_id,subject').eq('id',currentConversationId).single();if(cr.error)throw cr.error;var prof=await profileFor(cr.data.user_id);var mr=await c.from('messages').insert([{conversation_id:currentConversationId,sender_id:ses.user.id,content:text,body:text,text:text,is_from_admin:true,type:'other',type_name:'پاسخ مدیریت',subject:cr.data.subject||'پاسخ مدیریت',status:'پاسخ داده شد'}]).select('id').single();if(mr.error)throw mr.error;var ur=await c.from('conversations').update({updated_at:new Date().toISOString(),status:'open'}).eq('id',currentConversationId);if(ur.error)throw ur.error;await c.from('notifications').insert([{user_id:cr.data.user_id,user_phone:prof&&prof.phone||null,user_name:prof&&prof.name||null,message:'پاسخ جدید مدیریت برای شما ثبت شد.',type:'message',read:false,related_id:String(currentConversationId),action_url:null}]);input.value='';showNotification('✅ پاسخ در سرور ثبت شد');await window.v18OpenAdminConversation(currentConversationId);}catch(e){console.error('V18 admin reply',e);showNotification('❌ ثبت پاسخ ناموفق بود: '+(e.message||e),'error');}};
+window.v18SendAdminReply=async function(){
+ var c=sb(),ses=await session(),input=document.getElementById('v18AdminReply'),text=(input&&input.value||'').trim();
+ if(!c||!ses||!(await isAdmin())){showNotification('❌ دسترسی مدیریت ندارید','error');return;}
+ if(!currentConversationId||!text){showNotification('متن پاسخ را وارد کنید','error');return;}
+ try{
+  var cr=await c.from('conversations').select('user_id,subject').eq('id',currentConversationId).single();
+  if(cr.error)throw cr.error;
+  var mr=await c.from('messages').insert([{conversation_id:currentConversationId,sender_id:ses.user.id,content:text,body:text,text:text,is_from_admin:true,type:'other',type_name:'پاسخ مدیریت',subject:cr.data.subject||'پاسخ مدیریت',status:'پاسخ داده شد'}]).select('id').single();
+  if(mr.error)throw mr.error;
+  // trg_message_participant_notifications اعلان پاسخ را در همان درج پیام ثبت می‌کند؛ اعلان دوم نساز.
+  var ur=await c.from('conversations').update({updated_at:new Date().toISOString(),status:'open'}).eq('id',currentConversationId);
+  if(ur.error)throw ur.error;
+  input.value='';
+  showNotification('✅ پاسخ در سرور ثبت شد و اعلان برای کاربر ایجاد شد');
+  await window.v18OpenAdminConversation(currentConversationId);
+ }catch(e){
+  console.error('V18 admin reply',e);
+  showNotification('❌ ثبت پاسخ ناموفق بود: '+(e.message||e),'error');
+ }
+};
 window.v18CloseConversation=async function(){var c=sb();if(!c||!(await isAdmin())||!currentConversationId)return;try{var r=await c.from('conversations').update({status:'closed',updated_at:new Date().toISOString()}).eq('id',currentConversationId);if(r.error)throw r.error;showNotification('🔒 گفتگو بسته شد');await window.v18OpenAdminConversation(currentConversationId);}catch(e){showNotification('❌ بستن گفتگو ناموفق بود: '+(e.message||e),'error');}};
 window.v18LoadAdminMessages=loadAdminConversations;
 /* switchAdminTab messages hook merged into final production wrapper */
-document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){loadUserMessages();loadAdminConversations();var c=sb();if(c&&c.channel){try{c.channel('v18-messages-live').on('postgres_changes',{event:'*',schema:'public',table:'conversations'},function(){loadUserMessages();loadAdminConversations();if(currentConversationId)renderUserConversation(currentConversationId);}).on('postgres_changes',{event:'*',schema:'public',table:'messages'},function(){if(currentConversationId){renderUserConversation(currentConversationId);if(document.getElementById('v18AdminConversationCard')&&document.getElementById('v18AdminConversationCard').style.display!=='none')window.v18OpenAdminConversation(currentConversationId);}}).subscribe();}catch(e){console.warn('V18 realtime',e);}}},1200);});
+var __v18MessageAuthClient=null;
+function hookMessageAuthState(){
+ var c=sb();if(!c||!c.auth||__v18MessageAuthClient===c)return;
+ __v18MessageAuthClient=c;
+ try{
+  c.auth.onAuthStateChange(function(event){
+   if(event!=='SIGNED_IN'&&event!=='TOKEN_REFRESHED'&&event!=='INITIAL_SESSION'&&event!=='SIGNED_OUT')return;
+   // Auth callbacks run inside the GoTrue event lock; defer all follow-up work.
+   setTimeout(function(){
+    loadUserMessages();
+    var panel=document.getElementById('adminPanel');
+    if(panel&&panel.classList.contains('active'))loadAdminConversations();
+   },0);
+  });
+ }catch(e){console.warn('V18 message auth listener',e);}
+}
+function hookAdminMessageRefresh(){
+ var prevToggle=window.toggleAdmin;
+ if(typeof prevToggle==='function'&&!prevToggle.__v18MessageRefreshWrapped){
+  var wrappedToggle=async function(){
+   var result=await prevToggle.apply(this,arguments);
+   var panel=document.getElementById('adminPanel');
+   if(panel&&panel.classList.contains('active')){
+    setTimeout(loadAdminConversations,80);
+    setTimeout(loadAdminConversations,450);
+   }
+   return result;
+  };
+  wrappedToggle.__v18MessageRefreshWrapped=true;
+  window.toggleAdmin=wrappedToggle;
+ }
+ var prevOpen=window.openAdmin;
+ if(typeof prevOpen==='function'&&!prevOpen.__v18MessageRefreshWrapped){
+  var wrappedOpen=async function(){
+   var result=await prevOpen.apply(this,arguments);
+   if(result){setTimeout(loadAdminConversations,80);setTimeout(loadAdminConversations,450);}
+   return result;
+  };
+  wrappedOpen.__v18MessageRefreshWrapped=true;
+  window.openAdmin=wrappedOpen;
+ }
+}
+document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();hookAdminMessageRefresh();setTimeout(function(){loadUserMessages();loadAdminConversations();var c=sb();if(c&&c.channel){try{c.channel('v18-messages-live').on('postgres_changes',{event:'*',schema:'public',table:'conversations'},function(){loadUserMessages();loadAdminConversations();if(currentConversationId)renderUserConversation(currentConversationId);}).on('postgres_changes',{event:'*',schema:'public',table:'messages'},function(){if(currentConversationId){renderUserConversation(currentConversationId);if(document.getElementById('v18AdminConversationCard')&&document.getElementById('v18AdminConversationCard').style.display!=='none')window.v18OpenAdminConversation(currentConversationId);}}).subscribe();}catch(e){console.warn('V18 realtime',e);}}},1200);});
 /* Realtime is intentionally initialized after app.js has created the Supabase client. */
 
 })();
@@ -6901,7 +7131,7 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
 /* ===== 15-settings-user.js ===== */
 (function(){
   async function v12GetSession(){
-    try{ if(!window.supabaseClient) return null; var r=await window.supabaseClient.auth.getSession(); return r.data&&r.data.session||null; }catch(e){return null;}
+    try{ return window.kafeGetAuthState ? await window.kafeGetAuthState() : null; }catch(e){return null;}
   }
   window.__updateUserDisplayCore=async function(user){
     try{
@@ -6960,6 +7190,8 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
       var app=document.getElementById('app'),reg=document.getElementById('registerScreen');
       if(app)app.style.display='none';
       if(reg)reg.style.display='flex';
+      if(window.phonePinAuthMode!=='login'&&typeof window.togglePhonePinMode==='function')window.togglePhonePinMode();
+      var loginPin=document.getElementById('regPin');if(loginPin)loginPin.value='';
       if(typeof showNotification==='function')showNotification('👋 خروج از نشست انجام شد');
     }catch(e){
       console.error('logoutUser',e);
@@ -6967,6 +7199,8 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
       var failedApp=document.getElementById('app'),failedReg=document.getElementById('registerScreen');
       if(failedApp)failedApp.style.display='none';
       if(failedReg)failedReg.style.display='flex';
+      if(window.phonePinAuthMode!=='login'&&typeof window.togglePhonePinMode==='function')window.togglePhonePinMode();
+      var failedPin=document.getElementById('regPin');if(failedPin)failedPin.value='';
       if(typeof showNotification==='function')showNotification('خروج از سرور تأیید نشد؛ صفحه ورود نمایش داده شد. اتصال را بررسی و دوباره تلاش کنید.','error');
     }
   };
@@ -7074,7 +7308,7 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
   function sb(){ return window.supabaseClient || null; }
   function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
   function fmt(v){ if(!v)return '—'; try{return new Date(v).toLocaleString('fa-IR');}catch(e){return String(v);} }
-  async function session(){ var s=sb(); if(!s)return null; try{var r=await s.auth.getSession();return r.data&&r.data.session||null;}catch(e){return null;} }
+  async function session(){ try{return window.kafeGetAuthState?await window.kafeGetAuthState():null;}catch(e){return null;} }
   async function admin(){ var s=await session(); if(!s||!s.user||!sb())return null; try{var p=await sb().from('profiles').select('role').eq('id',s.user.id).maybeSingle(); if(p.error||!p.data||p.data.role!=='admin')return null; return s;}catch(e){return null;} }
 
   // Purchase page: server is the source of truth. localStorage is not used for displayed history/status.
@@ -7226,7 +7460,25 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
     try{var r=await sb().from('subscription_requests').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;var rows=r.data||[];window.__adminSubscriptionRequestsCache=rows;if(reqList)reqList.innerHTML=rows.length?rows.map(function(x){var done=x.status==='approved'||x.status==='rejected';return '<div class="admin-item" style="flex-direction:column;align-items:stretch;gap:7px"><div><strong>⭐ '+esc(x.plan||'اشتراک')+'</strong> — '+esc(x.plan_days||'—')+' روز</div><small style="color:#1A1A1A">'+esc(x.name||'')+' · '+esc(x.phone||'')+' · '+esc(x.status||'در انتظار بررسی')+' · '+esc(fmt(x.created_at))+'</small><div class="admin-item-actions" style="justify-content:flex-start"><button type="button" onclick="event.stopPropagation();window.showAdminPurchaseDetail(\'subscription\',window.__adminSubscriptionRequestsCache.find(function(y){return String(y.id)===String('+kafeHtmlJsArg(String(x.id))+')}))">📂 جزئیات کامل</button>'+(x.receipt_path?'<button type="button" onclick="viewCloudReceipt('+kafeHtmlJsArg(String(x.receipt_path))+')">🧾 فیش</button>':'')+(done?'':'<button type="button" onclick="decideCloudSubscription('+kafeHtmlJsArg(String(x.id))+',\'approved\')">✅ تأیید و فعال‌سازی</button><button type="button" onclick="decideCloudSubscription('+kafeHtmlJsArg(String(x.id))+',\'rejected\')">❌ رد</button>')+'<button type="button" class="danger" onclick="deleteCloudSubscription('+kafeHtmlJsArg(String(x.id))+')">🗑️ حذف</button></div></div>';}).join(''):'<p style="font-size:.8rem;color:#555">درخواستی ثبت نشده است.</p>';}catch(e){if(reqList)reqList.innerHTML='<p style="color:#b00020;font-size:.8rem">خطا: '+esc(e.message||e)+'</p>';}
     try{var old=JSON.parse(localStorage.getItem('adminSubscriptions')||'[]');if(codeList)codeList.innerHTML=old.length?old.slice(0,50).map(function(x){return '<div class="admin-item"><span>🔑 '+esc(x.code)+' - '+esc(x.days)+' روز</span><button class="danger" onclick="deleteSubscription('+kafeHtmlJsArg(String(x.code))+')">🗑️</button></div>';}).join(''):'<p style="font-size:.8rem;color:#555">کد دستی وجود ندارد.</p>';}catch(e){if(codeList)codeList.innerHTML='<p style="font-size:.8rem;color:#555">کد دستی وجود ندارد.</p>';}
   };
-  window.decideCloudSubscription = async function(id,decision){var s=await admin();if(!s){showNotification('❌ دسترسی مدیریت ندارید','error');return false;}try{var reqRow=null;try{var rq=await sb().from('subscription_requests').select('id,user_id,name,plan,status').eq('id',id).maybeSingle();reqRow=rq&&rq.data;}catch(eR){}var r=await sb().rpc('admin_decide_subscription',{p_request_id:id,p_decision:decision,p_note:null});if(r.error)throw r.error;try{if(reqRow&&reqRow.user_id&&typeof window.notifyUserById==='function'){var msg=decision==='approved'?('اشتراک شما تأیید و فعال شد'+(reqRow.plan?(' — طرح: '+reqRow.plan):'')):('درخواست اشتراک شما رد شد'+(reqRow.plan?(' — طرح: '+reqRow.plan):''));await window.notifyUserById(reqRow.user_id,msg,decision==='approved'?'subscription_status':'subscription_rejected',id);}}catch(eN){console.warn('notify user sub decision',eN);}showNotification(decision==='approved'?'✅ اشتراک تأیید، فعال و نتیجه برای همان کاربر ثبت شد':'❌ درخواست اشتراک رد شد و نتیجه برای کاربر ثبت شد');await window.renderAdminSubscriptions();if(typeof window.renderAdminInbox==='function')try{await window.renderAdminInbox();}catch(eI){}return true;}catch(e){console.error('admin_decide_subscription',e);showNotification('❌ تصمیم اشتراک ثبت نشد: '+(e.message||e),'error');return false;}};
+  window.decideCloudSubscription = async function(id,decision){
+    var s=await admin();
+    if(!s){showNotification('❌ دسترسی مدیریت ندارید','error');return false;}
+    try{
+      // RPC در یک تراکنش، وضعیت درخواست/اشتراک و اعلان نهایی همان کاربر را ثبت می‌کند.
+      var r=await sb().rpc('admin_decide_subscription',{p_request_id:id,p_decision:decision,p_note:null});
+      if(r.error)throw r.error;
+      showNotification(decision==='approved'?'✅ اشتراک تأیید، فعال و نتیجه برای کاربر ثبت شد':'❌ درخواست اشتراک رد شد و نتیجه برای کاربر ثبت شد');
+      await window.renderAdminSubscriptions();
+      if(typeof window.renderAdminInbox==='function'){
+        try{await window.renderAdminInbox();}catch(eI){}
+      }
+      return true;
+    }catch(e){
+      console.error('admin_decide_subscription',e);
+      showNotification('❌ تصمیم اشتراک ثبت نشد: '+(e.message||e),'error');
+      return false;
+    }
+  };
   window.deleteCloudSubscription = async function(id){var s=await admin();if(!s){showNotification('❌ دسترسی مدیریت ندارید','error');return false;}if(!confirm('این درخواست اشتراک از سرور حذف شود؟'))return false;try{var r=await sb().from('subscription_requests').delete().eq('id',id);if(r.error)throw r.error;showNotification('🗑️ درخواست اشتراک از سرور حذف شد');await window.renderAdminSubscriptions();return true;}catch(e){showNotification('❌ حذف درخواست اشتراک انجام نشد: '+(e.message||e),'error');return false;}};
 
   (function(){
@@ -7234,7 +7486,7 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
     if (typeof prev !== 'function') return;
     window.switchAdminTab = function(tab) {
       var r = prev.apply(this, arguments);
-      if (tab === 'messages') setTimeout(function(){ if (typeof loadAdminConversations === 'function') loadAdminConversations(); }, 0);
+      if (tab === 'messages') setTimeout(function(){ if (typeof window.v18LoadAdminMessages === 'function') window.v18LoadAdminMessages(); }, 0);
       if (tab === 'products') setTimeout(function(){ if (typeof window.renderAdminOrders === 'function') window.renderAdminOrders(); }, 0);
       if (tab === 'inbox') setTimeout(function(){ if (typeof window.renderAdminInbox === 'function') window.renderAdminInbox('all'); }, 0);
       if (tab === 'subscriptions') setTimeout(function(){ if (typeof window.renderAdminSubscriptions === 'function') window.renderAdminSubscriptions(); if (typeof window.renderAdminPlanPricesForm === 'function') window.renderAdminPlanPricesForm(); }, 0);
@@ -7611,4 +7863,17 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
   else boot();
+})();
+
+
+/* ===== Prevent concurrent admin OTP/session flows ===== */
+(function(){
+ var original=window.toggleAdmin, pending=null;
+ if(typeof original!=='function')return;
+ window.toggleAdmin=function(){
+  if(pending)return pending;
+  var self=this,args=arguments;
+  pending=Promise.resolve().then(function(){return original.apply(self,args);});
+  return pending.finally(function(){pending=null;});
+ };
 })();

@@ -157,23 +157,46 @@
   function getSessionSafe() {
     return new Promise(function (resolve) {
       var finished = false;
-      var timer = setTimeout(function () { finish(null); }, SESSION_TIMEOUT);
+      var fallbackStarted = false;
+      var sessionTimer = null;
+      var overallTimer = setTimeout(function () { finish(null); }, SESSION_TIMEOUT * 2);
       function finish(session) {
         if (finished) return;
         finished = true;
-        clearTimeout(timer);
+        if (sessionTimer) clearTimeout(sessionTimer);
+        clearTimeout(overallTimer);
         resolve(session || null);
       }
+      function recoverUser() {
+        if (finished || fallbackStarted) return;
+        fallbackStarted = true;
+        if (sessionTimer) clearTimeout(sessionTimer);
+        try {
+          var auth = window.supabaseClient && window.supabaseClient.auth;
+          if (!auth || typeof auth.getUser !== 'function') { finish(null); return; }
+          auth.getUser().then(function (result) {
+            var user = result && result.data && result.data.user;
+            finish(user && user.id && !user.is_anonymous ? { user: user } : null);
+          }).catch(function () { finish(null); });
+        } catch (e) { finish(null); }
+      }
       try {
-        if (!window.supabaseClient || !window.supabaseClient.auth ||
-            typeof window.supabaseClient.auth.getSession !== 'function') {
-          finish(null);
-          return;
-        }
-        window.supabaseClient.auth.getSession().then(function (result) {
-          finish(result && result.data ? result.data.session : null);
-        }).catch(function () { finish(null); });
-      } catch (e) { finish(null); }
+        var auth = window.supabaseClient && window.supabaseClient.auth;
+        if (!auth || typeof auth.getSession !== 'function') { finish(null); return; }
+        // اگر بازیابی محلی نشست در WebView گیر کند، getUser اعتبار توکن ذخیره‌شده را از سرور می‌سنجد.
+        sessionTimer = setTimeout(recoverUser, SESSION_TIMEOUT);
+        auth.getSession().then(function (result) {
+          var session = result && result.data ? result.data.session : null;
+          if (session && session.user && session.user.id && !session.user.is_anonymous) {
+            finish(session);
+          } else if (result && !result.error && result.data && result.data.session === null) {
+            // No saved session is a normal signed-out state, not a reason to call /user.
+            finish(null);
+          } else {
+            recoverUser();
+          }
+        }).catch(recoverUser);
+      } catch (e) { recoverUser(); }
     });
   }
 
@@ -246,25 +269,41 @@
     });
   }
 
+  function showLoginRecovery(message) {
+    showRegisterOnly(message);
+    try {
+      if (window.phonePinAuthMode !== 'login' && typeof window.togglePhonePinMode === 'function') {
+        window.togglePhonePinMode();
+      }
+    } catch (e) {}
+  }
+
   function continueAfterTermsOrSession() {
     showLoader();
-    Promise.all([probeOnline(), getSessionSafe()]).then(function (values) {
-      var online = values[0];
-      var session = values[1];
+    // بررسی health صرفاً شاخص اتصال است؛ نباید نشست معتبر را به‌تنهایی رد کند.
+    Promise.all([getSessionSafe(), probeOnline()]).then(function (values) {
+      var session = values[0];
+      var online = values[1];
+      if (session && session.user && session.user.id) {
+        loadProfile(session.user.id).then(function (profile) {
+          if (profile && profile.id) {
+            enterMainApp(profile);
+            return;
+          }
+          // نشست پاک نمی‌شود؛ ممکن است درخواست پروفایل در شبکه ضعیف timeout شده باشد.
+          showLoginRecovery(online
+            ? 'نشست دریافت شد اما پروفایل از سرور تأیید نشد؛ با شماره و PIN وارد شوید.'
+            : 'نشست شما حفظ شده است، اما ارتباط با سرور ناپایدار است؛ پس از برقراری اتصال با شماره و PIN دوباره وارد شوید.');
+        });
+        return;
+      }
       if (!online) {
-        showRegisterOnly('اتصال به سرور برقرار نیست؛ ورود آفلاین در این نسخه پشتیبانی نمی‌شود.');
+        showRegisterOnly('اتصال به سرور برقرار نیست؛ پس از برقراری اینترنت دوباره تلاش کنید. ورود آفلاین پشتیبانی نمی‌شود.');
         return;
       }
-      if (!session || !session.user || !session.user.id) {
-        showRegisterOnly();
-        return;
-      }
-      loadProfile(session.user.id).then(function (profile) {
-        if (profile && profile.id) enterMainApp(profile);
-        else showRegisterOnly('نشست یا پروفایل کاربر از سرور تأیید نشد؛ لطفاً با شماره و PIN دوباره وارد شوید.');
-      });
+      showRegisterOnly();
     }).catch(function () {
-      showRegisterOnly('بررسی ورود آنلاین ناموفق بود؛ لطفاً اتصال را بررسی و دوباره تلاش کنید.');
+      showRegisterOnly('بررسی نشست آنلاین ناموفق بود؛ اتصال را بررسی و دوباره تلاش کنید.');
     });
   }
 
@@ -275,7 +314,7 @@
 
   window.kafeAfterAuthSuccess = function (profile) {
     if (!profile || !profile.id) {
-      showRegisterOnly('پروفایل کاربر از سرور تأیید نشد؛ لطفاً دوباره وارد شوید.');
+      showLoginRecovery('پروفایل کاربر از سرور تأیید نشد؛ با شماره و PIN دوباره وارد شوید.');
       return false;
     }
     markTermsSeenThisSession();

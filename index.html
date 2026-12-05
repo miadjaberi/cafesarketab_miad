@@ -18,20 +18,23 @@
     <meta property="og:title" content="کافه سرکتاب میعاد">
     <meta property="og:description" content="آموزش، محتوا و فروش محصولات علوم حروف، ابجد، رمل و مشاوره تخصصی">
     <meta property="og:locale" content="fa_IR">
-    <meta property="og:image" content="./icon512.png">
+    <meta property="og:image" content="https://evxxvnlwtbaqpjbjaxdk.supabase.co/storage/v1/object/public/public-assets/app-media/pwa/icon-512.png">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="کافه سرکتاب میعاد">
     <meta name="twitter:description" content="آموزش، محتوا و فروش محصولات">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://evxxvnlwtbaqpjbjaxdk.supabase.co; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co https://evxxvnlwtbaqpjbjaxdk.supabase.co; connect-src 'self' https://evxxvnlwtbaqpjbjaxdk.supabase.co https://*.supabase.co wss://evxxvnlwtbaqpjbjaxdk.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://api.alquran.cloud https://api.quran.com; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-    <link rel="icon" href="./favicon.png" type="image/png" sizes="128x128">
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
-    <link rel="apple-touch-icon" href="./icon192.png" sizes="192x192">
+    <link rel="icon" href="https://evxxvnlwtbaqpjbjaxdk.supabase.co/storage/v1/object/public/public-assets/app-media/pwa/favicon.png" type="image/png" sizes="128x128">
+    <link rel="apple-touch-icon" href="https://evxxvnlwtbaqpjbjaxdk.supabase.co/storage/v1/object/public/public-assets/app-media/pwa/apple-touch-icon.png" sizes="180x180">
+    <link rel="apple-touch-icon" href="https://evxxvnlwtbaqpjbjaxdk.supabase.co/storage/v1/object/public/public-assets/app-media/pwa/icon-192.png" sizes="192x192">
 
 
     <!-- Favicon (same base64 as original) -->
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <link href="./fonts/vazirmatn.css?v=local1" rel="stylesheet" />
+    <!-- Online fallback for the missing local font asset; same Vazirmatn family. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <!-- Main styles (original already expected this file) -->
@@ -177,7 +180,7 @@
     <!-- ===== REGISTER ===== -->
     <div id="registerScreen">
         <div class="register-box">
-            <img class="register-logo-img" id="registerLogoImg" alt="لوگو" src="./icon192.png" onclick="kafeRegisterAdminTap()" style="cursor:pointer;-webkit-user-select:none;user-select:none;" />
+            <img class="register-logo-img" id="registerLogoImg" alt="لوگو" src="https://evxxvnlwtbaqpjbjaxdk.supabase.co/storage/v1/object/public/public-assets/app-media/pwa/icon-192.png" onclick="kafeRegisterAdminTap()" style="cursor:pointer;-webkit-user-select:none;user-select:none;" />
             <div class="register-title">کافه سرکتاب میعاد</div>
             <div class="register-sub" id="authModeDescription">برای ثبت‌نام، نام، شماره تماس و PIN دلخواه ۸ تا ۱۲ رقمی را وارد کنید.</div>
             <input type="text" class="register-input" id="regName" placeholder="نام و نام خانوادگی" autocomplete="name">
@@ -217,7 +220,7 @@
                     <div class="brand-background">
                         <div class="brand-pattern"></div>
                         <div class="brand-content">
-                            <img class="brand-logo-img" id="headerLogoImg" alt="لوگو" src="./icon192.png" />
+                            <img class="brand-logo-img" id="headerLogoImg" alt="لوگو" src="https://evxxvnlwtbaqpjbjaxdk.supabase.co/storage/v1/object/public/public-assets/app-media/pwa/icon-192.png" />
                             <span class="brand-text">کافه سرکتاب میعاد</span>
                             <span class="brand-sub">✦ الملک القدوس ✦</span>
                         </div>
@@ -333,7 +336,7 @@
                         </button>
                         <button type="button" class="utility-tool-card" onclick="openModalGlass('quranModal')">
                             <span class="ut-icon">📗</span><span class="ut-title">قرآن کریم</span>
-                            <span class="ut-desc">دانلود و مطالعه آفلاین</span>
+                            <span class="ut-desc">دریافت و مطالعه آنلاین</span>
                         </button>
                     </div>
 
@@ -506,7 +509,7 @@
 <div id="adminPanel">
     <div class="admin-panel-header">
         <h2>👑 کنترل پنل مدیریت</h2>
-        <button class="admin-close" onclick="closeAdmin()">✕ بستن</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><button type="button" class="admin-logout" onclick="logoutAdmin()" style="border:1px solid rgba(255,110,110,.65);background:rgba(160,20,35,.18);color:#ffd7d7;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer;">خروج مدیریت</button><button type="button" class="admin-close" onclick="closeAdmin()">✕ بستن</button></div>
     </div>
 
     <div class="admin-tabs" id="adminTabs">
@@ -2064,9 +2067,9 @@
     })();
     </script>
     <script src="./data.js"></script>
-    <script src="./main.js?v=20261205-pwa-install-flow-v1"></script>
+    <script src="./main.js?v=20261205-stability-recovery-v1"></script>
     <script src="./tools-extra.js?v=V1.0-Stable"></script>
-    <script src="./app.js?v=20261205-marriage-menu-fix-v1"></script>
+    <script src="./app.js?v=20261205-stability-recovery-v1"></script>
     <script src="./modal-ui-theme.js?v=20261130-restored-v13"></script>
     <script src="./nav-pages.js?v=V1.0-Stable"></script>
     <script src="./pwa-register.js?v=V1.0-Stable-pwa1"></script>

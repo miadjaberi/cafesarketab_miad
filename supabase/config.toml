@@ -1,0 +1,7 @@
+project_id = "evxxvnlwtbaqpjbjaxdk"
+
+[functions.admin-telegram-otp]
+verify_jwt = false
+
+[functions.phone-pin-auth]
+verify_jwt = false
