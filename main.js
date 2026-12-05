@@ -2368,16 +2368,8 @@ async function submitProductOrder() {
         async function verifyOnlineAdmin() {
             if (!supabaseClient || !supabaseClient.auth) return false;
             try {
-                // Refresh نزدیک انقضا را امتحان کن؛ شکست شبکه‌ای این مرحله به‌تنهایی نشست را باطل نمی‌کند.
-                try {
-                    var sess = await withTimeout(supabaseClient.auth.getSession(), 3500, 'session timeout');
-                    if (sess && sess.data && sess.data.session) {
-                        var exp = sess.data.session.expires_at ? (sess.data.session.expires_at * 1000) : 0;
-                        if (exp && exp - Date.now() < 120000) {
-                            await withTimeout(supabaseClient.auth.refreshSession(), 5000, 'refresh timeout');
-                        }
-                    }
-                } catch (eRef) {}
+                // از refreshSession دستی پرهیز می‌کنیم؛ با auto-refresh داخلی Supabase
+                // درخواست‌های هم‌زمان refresh_token را مصرف و خطای refresh_token_not_found ایجاد می‌کنند.
 
                 var userResult = await withTimeout(supabaseClient.auth.getUser(), 7000, 'user verification timeout');
                 if (!userResult) return null;
@@ -2420,7 +2412,7 @@ async function submitProductOrder() {
              */
             const STORAGE_KEY = 'kafe_miad_admin_telegram_otp_v8';
 
-            async function invokeAdminTelegram(payload, attempts = 2) {
+            async function invokeAdminTelegram(payload, attempts = 1) {
                 let lastError = null;
                 let lastData = null;
                 let lastDetail = '';
@@ -6691,4 +6683,175 @@ document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){lo
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});
  else setTimeout(bind,0);
+})();
+
+/* ===== Restored online phone/PIN authentication ===== */
+(function(){
+ 'use strict';
+ var supabaseClient=window.supabaseClient||null;
+ var SUPABASE_URL='https://evxxvnlwtbaqpjbjaxdk.supabase.co';
+ var SUPABASE_KEY='sb_publishable_yqampnRU4wIzRn-3ENi81g_ojYSM4le';
+ /* ---------- phone + PIN auth: explicit register/login modes ---------- */
+  window.phonePinAuthMode = 'register';
+  window.togglePhonePinMode = function(){
+    var mode = window.phonePinAuthMode === 'register' ? 'login' : 'register';
+    window.phonePinAuthMode = mode;
+    var nameEl = document.getElementById('regName');
+    var desc = document.getElementById('authModeDescription');
+    var submit = document.getElementById('authSubmitButton');
+    var toggle = document.getElementById('authModeToggle');
+    var pinEl = document.getElementById('regPin');
+    if(nameEl){
+      nameEl.style.display = mode === 'login' ? 'none' : '';
+      nameEl.required = mode === 'register';
+      nameEl.setAttribute('aria-hidden', mode === 'login' ? 'true' : 'false');
+    }
+    if(desc) desc.textContent = mode === 'login'
+      ? 'برای ورود، شماره تلفن و PIN قبلی خود را وارد کنید.'
+      : 'برای ثبت‌نام، نام، شماره تماس و PIN دلخواه ۸ تا ۱۲ رقمی را وارد کنید.';
+    if(submit) submit.innerHTML = mode === 'login'
+      ? '<i class="fas fa-sign-in-alt"></i> ورود'
+      : '<i class="fas fa-user-plus"></i> ثبت‌نام';
+    if(toggle) toggle.textContent = mode === 'login'
+      ? 'حساب ندارید؟ ثبت‌نام کنید'
+      : 'قبلاً حساب دارید؟ ورود با شماره و PIN';
+    if(pinEl) pinEl.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  };
+
+  window.registerUser = async function(){
+    var mode = window.phonePinAuthMode === 'login' ? 'login' : 'register';
+    var nameEl = document.getElementById('regName');
+    var phoneEl = document.getElementById('regPhone');
+    var pinEl = document.getElementById('regPin');
+    var name = nameEl ? (nameEl.value || '').trim() : '';
+    function asciiDigits(value){
+      return String(value || '').replace(/[۰-۹]/g,function(d){return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));})
+        .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));});
+    }
+    var phone = phoneEl ? asciiDigits(phoneEl.value).replace(/\s/g, '').trim() : '';
+    var pin = pinEl ? asciiDigits(pinEl.value).trim() : '';
+
+    if(mode === 'register' && !name){
+      showNotification('لطفاً نام و نام خانوادگی را وارد کنید','error');
+      return;
+    }
+    if(!phone || !pin){
+      showNotification(mode === 'login' ? 'لطفاً شماره تلفن و PIN را وارد کنید' : 'لطفاً شماره تلفن و PIN را وارد کنید','error');
+      return;
+    }
+    if(!/^09[0-9]{9}$/.test(phone)){
+      showNotification('شماره تلفن باید ۱۱ رقم و با 09 شروع شود','error');
+      return;
+    }
+    if(!/^\d{8,12}$/.test(pin)){
+      showNotification('PIN باید فقط شامل ۸ تا ۱۲ رقم باشد','error');
+      return;
+    }
+    if(!supabaseClient){
+      showNotification('اتصال امن به سرور در دسترس نیست','error');
+      return;
+    }
+
+    var submit = document.getElementById('authSubmitButton');
+    if(submit) submit.disabled = true;
+    try{
+      // اگر نشست ناشناس قدیمی هنوز روی همین دستگاه موجود است، فقط همان نشست را برای مهاجرت امن می‌فرستیم.
+      var legacyAccessToken = '';
+      try {
+        var currentAuthState = await supabaseClient.auth.getSession();
+        legacyAccessToken = currentAuthState && currentAuthState.data && currentAuthState.data.session
+          ? currentAuthState.data.session.access_token || '' : '';
+      } catch(sessionReadError) {}
+      var authHeaders = {'Content-Type':'application/json','apikey':SUPABASE_KEY};
+      if (legacyAccessToken) authHeaders.Authorization = 'Bearer ' + legacyAccessToken;
+      var response = await fetch(SUPABASE_URL + '/functions/v1/phone-pin-auth',{
+        method:'POST',
+        headers:authHeaders,
+        body:JSON.stringify({
+          action: mode,
+          name: mode === 'register' ? name : '',
+          phone: phone,
+          pin: pin
+        })
+      });
+      var result = null;
+      try { result = await response.json(); } catch(parseError) {}
+      if(!response.ok){
+        var serverMessage = result && (result.error || result.message);
+        if(response.status === 409 && mode === 'register'){
+          throw new Error('این شماره قبلاً ثبت شده است؛ از گزینه «ورود با شماره و PIN» استفاده کنید.');
+        }
+        if((response.status === 401 || response.status === 403) && mode === 'login'){
+          throw new Error('PIN اشتباه است یا ورود به این حساب مجاز نیست. شماره و PIN را بررسی کنید.');
+        }
+        if(response.status === 404 && mode === 'login'){
+          throw new Error('برای این شماره حسابی پیدا نشد؛ ابتدا ثبت‌نام کنید.');
+        }
+        throw new Error(serverMessage || ('درخواست ناموفق بود (HTTP ' + response.status + ')'));
+      }
+      if(!result || !result.session || !result.session.access_token || !result.session.refresh_token || !result.profile || !result.user || !result.user.id){
+        throw new Error('پاسخ سرور کامل نیست؛ نشست ورود دریافت نشد.');
+      }
+      if(mode === 'register' && result.created !== true && result.migrated !== true && result.recovered !== true){
+        throw new Error('این شماره قبلاً ثبت شده است؛ برای مهاجرت امن حساب قدیمی باید نشست قبلی همان حساب روی این دستگاه موجود باشد.');
+      }
+      if(mode === 'login' && result.created === true){
+        throw new Error('سرور پاسخ ورود معتبر نداد. ثبت‌نام جدید از مسیر ورود پذیرفته نمی‌شود.');
+      }
+      var sessionResult = await supabaseClient.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token
+      });
+      if(sessionResult.error || !sessionResult.data || !sessionResult.data.session){
+        throw (sessionResult.error || new Error('ذخیره نشست ورود ناموفق بود.'));
+      }
+      var session = sessionResult.data.session;
+      if(session.user.id !== result.user.id || result.profile.id !== result.user.id){
+        await supabaseClient.auth.signOut();
+        throw new Error('شناسه حساب با نشست ورود مطابقت ندارد.');
+      }
+      try{
+        localStorage.setItem('cafeUser', JSON.stringify({
+          id: result.profile.id,
+          user_id: result.profile.id,
+          name: result.profile.name || name,
+          phone: result.profile.phone || phone,
+          role: result.profile.role || 'user',
+          registeredAt: result.profile.registered_at || new Date().toISOString()
+        }));
+      }catch(storageError){}
+      // فقط پاسخ احراز هویتِ تأییدشده اجازه عبور از صفحه ورود را می‌دهد.
+      // نمایش ظاهری صفحه اصلی دیگر معیار موفقیت ورود نیست.
+      if (typeof window.kafeAfterAuthSuccess === 'function') {
+        var bootAccepted = window.kafeAfterAuthSuccess(result.profile);
+        if (bootAccepted === false) throw new Error('پروفایل تأییدشده برای ورود به برنامه پذیرفته نشد.');
+      } else {
+        var registerScreen = document.getElementById('registerScreen');
+        var app = document.getElementById('app');
+        if(registerScreen) registerScreen.style.display = 'none';
+        if(app) app.style.display = 'block';
+        if(typeof updateUserDisplay === 'function') await updateUserDisplay(result.profile);
+      }
+      showNotification(mode === 'register' ? 'ثبت‌نام با موفقیت انجام شد.' : 'ورود با موفقیت انجام شد.');
+    }catch(e){
+      console.error('phone-pin-auth entry', e);
+      showNotification('ورود/ثبت‌نام انجام نشد: ' + (e && e.message ? e.message : 'خطای نامشخص'), 'error');
+    }finally{
+      if(submit) submit.disabled = false;
+    }
+  };
+})();
+
+
+
+/* ===== Prevent concurrent admin OTP/session flows ===== */
+(function(){
+ var original=window.toggleAdmin, pending=null;
+ if(typeof original!=='function')return;
+ window.toggleAdmin=function(){
+  if(pending)return pending;
+  var self=this,args=arguments;
+  pending=Promise.resolve().then(function(){return original.apply(self,args);});
+  return pending.finally(function(){pending=null;});
+ };
 })();
