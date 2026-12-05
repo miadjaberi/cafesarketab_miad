@@ -4575,6 +4575,64 @@ async function submitProductOrder() {
           }
         };
 
+        /* KAFE_NOTIFICATION_REALTIME_V1 — refresh badge/inbox when server notifications change. */
+        (function(){
+          var activeClient = null;
+          var activeUserId = null;
+          var channel = null;
+          async function syncNotificationChannel(){
+            var client = window.supabaseClient;
+            if(!client || !client.auth || typeof client.channel !== 'function') return;
+            var state = await client.auth.getSession().catch(function(){ return null; });
+            var user = state && state.data && state.data.session && state.data.session.user;
+            var nextId = user && user.id ? String(user.id) : null;
+            if(activeClient === client && activeUserId === nextId && channel) return;
+            if(channel && activeClient && typeof activeClient.removeChannel === 'function'){
+              try { await activeClient.removeChannel(channel); } catch(e) {}
+            }
+            activeClient = client;
+            activeUserId = nextId;
+            channel = null;
+            if(!nextId) return;
+            try {
+              channel = client.channel('kafe-notifications-' + nextId)
+                .on('postgres_changes', {
+                  event: '*',
+                  schema: 'public',
+                  table: 'notifications',
+                  filter: 'user_id=eq.' + nextId
+                }, function(){
+                  setTimeout(function(){
+                    try { if(typeof window.refreshNotifBadge === 'function') window.refreshNotifBadge(); } catch(e) {}
+                    var sheet = document.getElementById('userNotifSheet');
+                    if(sheet && sheet.classList.contains('open') && typeof window.showNotifications === 'function'){
+                      window.showNotifications();
+                    }
+                    var admin = document.getElementById('adminPanel');
+                    if(admin && admin.classList.contains('active') && typeof window.renderAdminInbox === 'function'){
+                      window.renderAdminInbox('all');
+                    }
+                  }, 0);
+                })
+                .subscribe();
+            } catch(e) { console.warn('Kafe notification realtime', e); channel = null; }
+          }
+          function bind(){
+            var client = window.supabaseClient;
+            if(!client || !client.auth) return;
+            try {
+              client.auth.onAuthStateChange(function(event){
+                if(event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION' || event === 'SIGNED_OUT'){
+                  setTimeout(syncNotificationChannel, 0);
+                }
+              });
+            } catch(e) { console.warn('Kafe notification auth hook', e); }
+            syncNotificationChannel();
+          }
+          if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind, {once:true});
+          else bind();
+        })();
+
         window.renderAdminInbox = async function renderAdminInbox(filter){
           var box = document.getElementById('adminInboxList');
           if (!box) return;
