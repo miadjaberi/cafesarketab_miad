@@ -418,6 +418,12 @@
         <h3>⚙️ تنظیمات</h3>
         <button class="settings-close" onclick="toggleUserSettings()">✕</button>
     </div>
+    <div class="settings-section" id="installAppSection">
+        <h4>📲 نصب برنامه روی صفحه اصلی</h4>
+        <p class="settings-hint">برای داشتن آیکون کافه میعاد روی صفحه گوشی، دکمه زیر را بزنید. در صورت پشتیبانی مرورگر، پنجره نصب باز می‌شود.</p>
+        <button type="button" class="btn" id="installKafeAppBtn" onclick="window.installKafeApp()" style="display:block;width:100%;margin-top:10px;">📲 راهنمای افزودن به صفحه اصلی</button>
+    </div>
+    <div class="settings-divider"></div>
 
     <div class="settings-section">
         <h4>👤 اطلاعات کاربری</h4>
@@ -2058,7 +2064,7 @@
     })();
     </script>
     <script src="./data.js"></script>
-    <script src="./main.js?v=20261203-raml-modal-fix-v2"></script>
+    <script src="./main.js?v=20261205-pwa-install-flow-v1"></script>
     <script src="./tools-extra.js?v=V1.0-Stable"></script>
     <script src="./app.js?v=20261205-marriage-menu-fix-v1"></script>
     <script src="./modal-ui-theme.js?v=20261130-restored-v13"></script>
