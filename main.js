@@ -2289,7 +2289,7 @@ async function submitProductOrder() {
             try {
                 // تلاش برای تازه‌سازی session قبل از بررسی نقش
                 try {
-                    var sess = await supabaseClient.auth.getSession();
+                    var sess = await withTimeout(supabaseClient.auth.getSession(), 3500, 'session timeout');
                     if (sess && sess.data && sess.data.session) {
                         var exp = sess.data.session.expires_at ? (sess.data.session.expires_at * 1000) : 0;
                         if (exp && exp - Date.now() < 120000) {
@@ -2298,7 +2298,7 @@ async function submitProductOrder() {
                     }
                 } catch (eRef) { /* ignore refresh errors */ }
 
-                var userResult = await supabaseClient.auth.getUser();
+                var userResult = await withTimeout(supabaseClient.auth.getUser(), 5000, 'user verification timeout');
                 var user = userResult && userResult.data && userResult.data.user;
                 if (userResult && userResult.error) return false;
                 if (!user || !user.id || user.is_anonymous) return false;
@@ -2767,19 +2767,7 @@ async function submitProductOrder() {
 
         async function openAdmin() {
             if (!(await requireAdminOrClose(false))) return false;
-            // دوباره session را از auth بخوان — فقط token واقعی
-            try {
-                var ses = await supabaseClient.auth.getSession();
-                if (!ses || !ses.data || !ses.data.session || !ses.data.session.access_token) {
-                    closeAdmin();
-                    showNotification('نشست مدیریت یافت نشد.', 'error');
-                    return false;
-                }
-            } catch (eSes) {
-                closeAdmin();
-                showNotification('بررسی نشست مدیریت ناموفق بود.', 'error');
-                return false;
-            }
+            // requireAdminOrClose با getUser معتبر و نقش پروفایل، نشست مدیر را بررسی کرده است.
             var panel=document.getElementById('adminPanel');
             if (panel) {
                 panel.style.display = 'block';
