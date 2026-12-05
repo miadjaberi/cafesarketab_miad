@@ -266,6 +266,15 @@
     });
   }
 
+  function showLoginRecovery(message) {
+    showRegisterOnly(message);
+    try {
+      if (window.phonePinAuthMode !== 'login' && typeof window.togglePhonePinMode === 'function') {
+        window.togglePhonePinMode();
+      }
+    } catch (e) {}
+  }
+
   function continueAfterTermsOrSession() {
     showLoader();
     // بررسی health صرفاً شاخص اتصال است؛ نباید نشست معتبر را به‌تنهایی رد کند.
@@ -279,9 +288,9 @@
             return;
           }
           // نشست پاک نمی‌شود؛ ممکن است درخواست پروفایل در شبکه ضعیف timeout شده باشد.
-          showRegisterOnly(online
-            ? 'نشست دریافت شد اما پروفایل از سرور تأیید نشد؛ لطفاً ورود را دوباره انجام دهید.'
-            : 'نشست شما حفظ شده است، اما ارتباط با سرور ناپایدار است؛ اتصال را برقرار و دوباره تلاش کنید.');
+          showLoginRecovery(online
+            ? 'نشست دریافت شد اما پروفایل از سرور تأیید نشد؛ با شماره و PIN وارد شوید.'
+            : 'نشست شما حفظ شده است، اما ارتباط با سرور ناپایدار است؛ پس از برقراری اتصال با شماره و PIN دوباره وارد شوید.');
         });
         return;
       }
@@ -302,7 +311,7 @@
 
   window.kafeAfterAuthSuccess = function (profile) {
     if (!profile || !profile.id) {
-      showRegisterOnly('پروفایل کاربر از سرور تأیید نشد؛ لطفاً دوباره وارد شوید.');
+      showLoginRecovery('پروفایل کاربر از سرور تأیید نشد؛ با شماره و PIN دوباره وارد شوید.');
       return false;
     }
     markTermsSeenThisSession();
