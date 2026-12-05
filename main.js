@@ -2284,35 +2284,45 @@ async function submitProductOrder() {
             return String(p).replace(/\u200c/g, '').replace(/\s+/g, ' ').trim();
         }
 
+        function isTransientAdminAuthError(error) {
+            var status = Number(error && (error.status || error.statusCode || error.codeStatus));
+            var message = String(error && (error.message || error) || '');
+            return status === 0 || status >= 500 ||
+                /timeout|timed out|failed to fetch|network|connection|temporar|abort/i.test(message);
+        }
+
         async function verifyOnlineAdmin() {
             if (!supabaseClient || !supabaseClient.auth) return false;
             try {
-                // تلاش برای تازه‌سازی session قبل از بررسی نقش
+                // Refresh نزدیک انقضا را امتحان کن؛ شکست شبکه‌ای این مرحله به‌تنهایی نشست را باطل نمی‌کند.
                 try {
                     var sess = await withTimeout(supabaseClient.auth.getSession(), 3500, 'session timeout');
                     if (sess && sess.data && sess.data.session) {
                         var exp = sess.data.session.expires_at ? (sess.data.session.expires_at * 1000) : 0;
                         if (exp && exp - Date.now() < 120000) {
-                            await supabaseClient.auth.refreshSession();
+                            await withTimeout(supabaseClient.auth.refreshSession(), 5000, 'refresh timeout');
                         }
                     }
-                } catch (eRef) { /* ignore refresh errors */ }
+                } catch (eRef) {}
 
-                var userResult = await withTimeout(supabaseClient.auth.getUser(), 5000, 'user verification timeout');
-                var user = userResult && userResult.data && userResult.data.user;
-                if (userResult && userResult.error) return false;
+                var userResult = await withTimeout(supabaseClient.auth.getUser(), 7000, 'user verification timeout');
+                if (!userResult) return null;
+                if (userResult.error) return isTransientAdminAuthError(userResult.error) ? null : false;
+                var user = userResult.data && userResult.data.user;
                 if (!user || !user.id || user.is_anonymous) return false;
 
-                var prof = await supabaseClient
-                    .from('profiles')
-                    .select('role')
-                    .eq('id', user.id)
-                    .maybeSingle();
-
-                return !!(prof && !prof.error && prof.data && prof.data.role === 'admin');
+                var prof = await withTimeout(
+                    supabaseClient.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+                    7000,
+                    'admin profile timeout'
+                );
+                if (!prof) return null;
+                if (prof.error) return isTransientAdminAuthError(prof.error) ? null : false;
+                if (!prof.data) return false;
+                return prof.data.role === 'admin';
             } catch (e) {
                 console.warn('verifyOnlineAdmin', e);
-                return false;
+                return isTransientAdminAuthError(e) ? null : false;
             }
         }
 
@@ -2663,7 +2673,11 @@ async function submitProductOrder() {
 
             // ابتدا Session فعلی مدیر بررسی می‌شود؛ در صورت نبودن مدیر معتبر، OTP تلگرام اجرا می‌شود.
             var ok = await verifyOnlineAdmin();
-            if (!ok) ok = await signInOrBootstrapAdmin();
+            if (ok === null) {
+                showNotification('ارتباط با سرور برای بررسی نشست مدیریت ناپایدار است؛ چند لحظه بعد دوباره تلاش کنید.', 'error');
+                return;
+            }
+            if (ok === false) ok = await signInOrBootstrapAdmin();
             if (!ok) return;
 
             // بعد از احراز موفق، UI اصلی فعال می‌شود.
@@ -2732,11 +2746,12 @@ async function submitProductOrder() {
                         stopAdminHeartbeat();
                         return;
                     }
-                    if (!(await verifyOnlineAdmin())) {
+                    var adminState = await verifyOnlineAdmin();
+                    if (adminState === false) {
                         stopAdminHeartbeat();
                         closeAdmin();
                         if (typeof showNotification === 'function') {
-                            showNotification('نشست مدیریت منقضی شد؛ پنل بسته شد.', 'error');
+                            showNotification('نشست مدیریت نامعتبر یا منقضی شد؛ پنل بسته شد.', 'error');
                         }
                     }
                 } catch (e) {
@@ -2754,7 +2769,13 @@ async function submitProductOrder() {
                 return false;
             }
             var ok = await verifyOnlineAdmin();
-            if (!ok) {
+            if (ok === null) {
+                if (!silent && typeof showNotification === 'function') {
+                    showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error');
+                }
+                return false;
+            }
+            if (ok === false) {
                 stopAdminHeartbeat();
                 closeAdmin();
                 if (!silent && typeof showNotification === 'function') {
@@ -2805,10 +2826,12 @@ async function submitProductOrder() {
             var sensitive = {settings:1, products:1, otp:1, users:1, messages:1, modals:1, media:1, inbox:1};
             if (sensitive[tabId]) {
                 verifyOnlineAdmin().then(function(ok){
-                    if (!ok) {
+                    if (ok === false) {
                         stopAdminHeartbeat();
                         closeAdmin();
                         if (typeof showNotification === 'function') showNotification('نشست مدیریت نامعتبر است.', 'error');
+                    } else if (ok === null && typeof showNotification === 'function') {
+                        showNotification('ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.', 'error');
                     }
                 }).catch(function(){});
             }
