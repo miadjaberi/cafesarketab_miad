@@ -6,7 +6,7 @@ const S = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const A = Deno.env.get("SUPABASE_ANON_KEY")!;
 const B = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const C = Deno.env.get("TELEGRAM_ADMIN_CHAT_ID") || "120075041";
-const E = \`telegram-admin@\${new URL(U).hostname}\`;
+const E = `telegram-admin@${new URL(U).hostname}`;
 const TTL = 300000;
 const MAX = 5;
 
@@ -40,7 +40,7 @@ function makePassword() {
 }
 
 async function sendTelegram(text: string) {
-  const response = await fetch(\`https://api.telegram.org/bot\${B}/sendMessage\`, {
+  const response = await fetch(`https://api.telegram.org/bot${B}/sendMessage`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: C, text }),
@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
       const otp = makeCode();
       const challengeId = crypto.randomUUID();
       const expiresAt = new Date(Date.now() + TTL).toISOString();
-      const otpHash = await hash(\`\${challengeId}:\${otp}\`);
+      const otpHash = await hash(`${challengeId}:${otp}`);
 
       const inserted = await client.from("telegram_otp").insert({
         chat_id: Number(C),
@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
       if (inserted.error) throw new Error("otp_database_error");
 
       await sendTelegram(
-        \`🔐 ورود مدیریت کافه سرکتاب میعاد\\n\\nکد ورود: \${otp}\\n\\nاعتبار: ۵ دقیقه\\nاین کد را در اختیار شخص دیگری قرار ندهید.\`
+        `🔐 ورود مدیریت کافه سرکتاب میعاد\n\nکد ورود: ${otp}\n\nاعتبار: ۵ دقیقه\nاین کد را در اختیار شخص دیگری قرار ندهید.`
       );
       return json({ ok: true, challengeId, expiresIn: 300 });
     }
@@ -112,7 +112,7 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, message: "تعداد تلاش‌های مجاز تمام شده است." }, 429);
       }
 
-      const expectedHash = await hash(\`\${challengeId}:\${otp}\`);
+      const expectedHash = await hash(`${challengeId}:${otp}`);
       if (record.otp_hash !== expectedHash) {
         const bumped = await client.from("telegram_otp")
           .update({ attempts: attempts + 1 })
