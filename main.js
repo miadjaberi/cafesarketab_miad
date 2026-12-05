@@ -6811,7 +6811,12 @@ var sb=function(){return window.supabaseClient||window.v12Supabase||null};
 var currentConversationId=null;
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
 function fmt(v){try{return v?new Date(v).toLocaleString('fa-IR'):'';}catch(e){return String(v||'');}}
-async function session(){var c=sb();if(!c)return null;try{var r=await c.auth.getSession();return r.data&&r.data.session||null;}catch(e){return null;}}
+async function session(){
+ var c=sb();if(!c)return null;
+ try{var r=await c.auth.getSession();var ses=r&&r.data&&r.data.session;if(ses&&ses.user)return ses;}catch(e){}
+ try{var ur=await c.auth.getUser();var user=ur&&ur.data&&ur.data.user;if(user&&user.id&&!user.is_anonymous)return {user:user};}catch(e){}
+ return null;
+}
 async function profileFor(uid){var c=sb();if(!c||!uid)return null;try{var r=await c.from('profiles').select('name,phone').eq('id',uid).maybeSingle();return r.data||null;}catch(e){return null;}}
 function setStatus(t,err){var x=document.getElementById('v18MessageStatus');if(x){x.textContent=t;x.style.color=err?'#a00020':'';}}
 async function loadUserMessages(){
@@ -6892,7 +6897,34 @@ window.v18SendAdminReply=async function(){var c=sb(),ses=await session(),input=d
 window.v18CloseConversation=async function(){var c=sb();if(!c||!(await isAdmin())||!currentConversationId)return;try{var r=await c.from('conversations').update({status:'closed',updated_at:new Date().toISOString()}).eq('id',currentConversationId);if(r.error)throw r.error;showNotification('🔒 گفتگو بسته شد');await window.v18OpenAdminConversation(currentConversationId);}catch(e){showNotification('❌ بستن گفتگو ناموفق بود: '+(e.message||e),'error');}};
 window.v18LoadAdminMessages=loadAdminConversations;
 /* switchAdminTab messages hook merged into final production wrapper */
-document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){loadUserMessages();loadAdminConversations();var c=sb();if(c&&c.channel){try{c.channel('v18-messages-live').on('postgres_changes',{event:'*',schema:'public',table:'conversations'},function(){loadUserMessages();loadAdminConversations();if(currentConversationId)renderUserConversation(currentConversationId);}).on('postgres_changes',{event:'*',schema:'public',table:'messages'},function(){if(currentConversationId){renderUserConversation(currentConversationId);if(document.getElementById('v18AdminConversationCard')&&document.getElementById('v18AdminConversationCard').style.display!=='none')window.v18OpenAdminConversation(currentConversationId);}}).subscribe();}catch(e){console.warn('V18 realtime',e);}}},1200);});
+var __v18MessageAuthClient=null;
+function hookMessageAuthState(){
+ var c=sb();if(!c||!c.auth||__v18MessageAuthClient===c)return;
+ __v18MessageAuthClient=c;
+ try{
+  c.auth.onAuthStateChange(function(event){
+   if(event!=='SIGNED_IN'&&event!=='TOKEN_REFRESHED'&&event!=='INITIAL_SESSION'&&event!=='SIGNED_OUT')return;
+   // Auth callbacks run inside the GoTrue event lock; defer all follow-up work.
+   setTimeout(function(){
+    loadUserMessages();
+    var panel=document.getElementById('adminPanel');
+    if(panel&&panel.classList.contains('active'))loadAdminConversations();
+   },0);
+  });
+ }catch(e){console.warn('V18 message auth listener',e);}
+}
+function hookAdminMessageRefresh(){
+ var prev=window.openAdmin;
+ if(typeof prev!=='function'||prev.__v18MessageRefreshWrapped)return;
+ var wrapped=async function(){
+  var result=await prev.apply(this,arguments);
+  if(result){setTimeout(loadAdminConversations,80);setTimeout(loadAdminConversations,450);}
+  return result;
+ };
+ wrapped.__v18MessageRefreshWrapped=true;
+ window.openAdmin=wrapped;
+}
+document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();hookAdminMessageRefresh();setTimeout(function(){loadUserMessages();loadAdminConversations();var c=sb();if(c&&c.channel){try{c.channel('v18-messages-live').on('postgres_changes',{event:'*',schema:'public',table:'conversations'},function(){loadUserMessages();loadAdminConversations();if(currentConversationId)renderUserConversation(currentConversationId);}).on('postgres_changes',{event:'*',schema:'public',table:'messages'},function(){if(currentConversationId){renderUserConversation(currentConversationId);if(document.getElementById('v18AdminConversationCard')&&document.getElementById('v18AdminConversationCard').style.display!=='none')window.v18OpenAdminConversation(currentConversationId);}}).subscribe();}catch(e){console.warn('V18 realtime',e);}}},1200);});
 /* Realtime is intentionally initialized after app.js has created the Supabase client. */
 
 })();
