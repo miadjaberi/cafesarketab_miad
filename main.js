@@ -6256,16 +6256,6 @@ async function submitProductOrder() {
   // Auth click binding is centralized in index.html so an earlier main.js runtime error
   // cannot leave the login/register buttons silently unbound.
 
-  /* ---------- local safety on order deletion ---------- */
-  var originalDeleteOrderAdmin=window.deleteOrderAdmin;
-  window.deleteOrderAdmin=function(id){
-    var order=null;
-    try{var a=JSON.parse(localStorage.getItem('cafeOrders')||'[]');order=(a||[]).find(function(o){return String(o.id)===String(id)});}catch(e){}
-    try{return originalDeleteOrderAdmin.apply(this,arguments);}finally{
-      if(order && order.receiptId)deleteReceipt(order.receiptId).catch(function(){});
-    }
-  };
-
   refreshOnlineData().catch(function(e){ console.warn('online sync', e); });
   console.log('✅ Kafe Miad Stage 2 online connection loaded');
 
