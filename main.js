@@ -1333,6 +1333,9 @@
         }
 
 async function submitProductOrder() {
+            if (window.__kafeProductOrderSubmitting) return;
+            window.__kafeProductOrderSubmitting = true;
+            try {
             var val = function(id) { var el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
             var digits = function(value) {
                 return String(value || '')
@@ -1356,8 +1359,17 @@ async function submitProductOrder() {
                 showNotification('❌ لطفاً تمام فیلدهای ستاره‌دار را پر کنید', 'error');
                 return;
             }
-            if (!/^09\d{9}$/.test(phone) && !/^09\d{9}$/.test(phone.replace(/\s/g,''))) {
-                // soft check
+            if (!/^09\d{9}$/.test(phone)) {
+                showNotification('❌ شماره تماس باید با 09 شروع شود و ۱۱ رقم باشد', 'error');
+                return;
+            }
+            if (!/^09\d{9}$/.test(receiverPhone)) {
+                showNotification('❌ شماره گیرنده باید با 09 شروع شود و ۱۱ رقم باشد', 'error');
+                return;
+            }
+            if (!/^\d{10}$/.test(postal)) {
+                showNotification('❌ کد پستی باید ۱۰ رقم باشد', 'error');
+                return;
             }
             if (nationalId.length !== 10 || !/^\d{10}$/.test(nationalId)) {
                 showNotification('❌ کد ملی باید ۱۰ رقم باشد', 'error');
@@ -1408,15 +1420,19 @@ async function submitProductOrder() {
             }
             var cloudRow = {
                 local_id: order.id, user_id: session.user.id, name: name, phone: phone, customer_name:name, customer_phone:phone, shipping_address:address, notes:note,
-                productName: order.product, productPrice: order.price,
+                product_id: p && p.cloudId ? p.cloudId : null,
+                productName: order.product, productPrice: String(order.price || 0), total_amount: Number(order.price) || 0,
+                payment_status: 'pending', shipping_status: 'pending', updated_at: new Date().toISOString(),
                 details: JSON.stringify({motherName:mother,nationalId:nationalId,address:address,postalCode:postal,receiverName:receiverName,receiverPhone:receiverPhone,receiverAddress:receiverAddress,note:note,hasReceipt:true}),
                 receipt_path: receiptPath, has_receipt: true, status: order.status, date: order.date, type: order.type
             };
             var cloudResult = await sbAdd('orders', cloudRow);
-            if (!cloudResult) {
-                showNotification('❌ ثبت سفارش در سرور انجام نشد؛ سفارش محلی ذخیره نشد', 'error');
+            if (!Array.isArray(cloudResult) || !cloudResult.length || !cloudResult[0] || !cloudResult[0].id) {
+                showNotification('❌ ثبت سفارش در سرور تأیید نشد؛ سفارش محلی ذخیره نشد', 'error');
                 return;
             }
+            order.cloudId = cloudResult[0].id;
+            order.orderNumber = cloudResult[0].order_number || '';
             orders.unshift(order);
             try { localStorage.setItem('cafeOrders', JSON.stringify(orders.slice(0,200))); } catch(e) {}
             try {
@@ -1443,6 +1459,9 @@ async function submitProductOrder() {
             showNotification('✅ سفارش ثبت شد و در انتظار تایید فیش است');
             hideOnlineOrderForm();
             closeProductDetail();
+            } finally {
+                window.__kafeProductOrderSubmitting = false;
+            }
         }
 
         function previewReceipt(event) {
@@ -6005,58 +6024,19 @@ async function submitProductOrder() {
   }
   /* kafeEscapeHtml already provided by 00-safety.js — local escapeHtml kept for this IIFE */
 
-  /* ---------- IndexedDB: local receipt vault ---------- */
-  var DB_NAME='kafeMiadLocalDB', DB_VERSION=1, STORE='receipts';
-  function openReceiptDB(){
-    return new Promise(function(resolve,reject){
-      if(!window.indexedDB){ reject(new Error('IndexedDB unavailable')); return; }
-      var req=indexedDB.open(DB_NAME,DB_VERSION);
-      req.onupgradeneeded=function(e){
-        var db=e.target.result;
-        if(!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE,{keyPath:'id'});
-      };
-      req.onsuccess=function(){ resolve(req.result); };
-      req.onerror=function(){ reject(req.error||new Error('IndexedDB error')); };
-    });
-  }
-  function saveReceipt(id,data){
-    return openReceiptDB().then(function(db){
-      return new Promise(function(resolve,reject){
-        var tx=db.transaction(STORE,'readwrite');
-        tx.objectStore(STORE).put({id:String(id),data:data,createdAt:new Date().toISOString()});
-        tx.oncomplete=function(){db.close();resolve(true);};
-        tx.onerror=function(){db.close();reject(tx.error||new Error('save receipt failed'));};
-      });
-    });
-  }
-  function getReceipt(id){
-    return openReceiptDB().then(function(db){
-      return new Promise(function(resolve,reject){
-        var req=db.transaction(STORE,'readonly').objectStore(STORE).get(String(id));
-        req.onsuccess=function(){db.close();resolve(req.result ? req.result.data : null);};
-        req.onerror=function(){db.close();reject(req.error||new Error('read receipt failed'));};
-      });
-    });
-  }
-  function deleteReceipt(id){
-    return openReceiptDB().then(function(db){
-      return new Promise(function(resolve,reject){
-        var tx=db.transaction(STORE,'readwrite');
-        tx.objectStore(STORE).delete(String(id));
-        tx.oncomplete=function(){db.close();resolve(true);};
-        tx.onerror=function(){db.close();reject(tx.error||new Error('delete receipt failed'));};
-      });
-    });
-  }
-  window.kafeReceiptDB={save:saveReceipt,get:getReceipt,remove:deleteReceipt};
-
   /* ---------- safer receipt preview ---------- */
   window.previewReceipt=function(event){
     var file=event && event.target && event.target.files ? event.target.files[0] : null;
     var preview=document.getElementById('orderReceiptPreview');
-    if(!file || !preview) return;
-    if(file.type && file.type.indexOf('image/')!==0){
-      if(typeof showNotification==='function') showNotification('❌ فقط فایل تصویری برای فیش مجاز است','error');
+    window._orderReceiptData=null;
+    if(!file || !preview){
+      if(preview){preview.style.display='none';preview.removeAttribute('src');}
+      return;
+    }
+    if(!/^image\/(jpeg|jpg|png|webp)$/i.test(String(file.type||''))){
+      if(typeof showNotification==='function') showNotification('❌ فقط تصویر JPG/PNG/WebP برای فیش مجاز است','error');
+      try{if(event&&event.target)event.target.value='';}catch(e){}
+      preview.style.display='none';preview.removeAttribute('src');
       return;
     }
     if(file.size > 3*1024*1024){
@@ -6091,66 +6071,6 @@ async function submitProductOrder() {
     if(p) callOrderKeys[key]=true;
     try { return originalShowCallPurchaseInfo.apply(this,arguments); }
     catch(e){ console.warn('showCallPurchaseInfo',e); }
-  };
-
-  /* ---------- receipt-aware order submit wrapper ---------- */
-  var originalSubmitProductOrder=window.submitProductOrder;
-  window.submitProductOrder=function(){
-    var receipt=window._orderReceiptData;
-    if(!receipt){
-      if(typeof showNotification==='function') showNotification('❌ تصویر فیش واریزی الزامی است','error');
-      return;
-    }
-    try { originalSubmitProductOrder.apply(this,arguments); }
-    catch(e){ console.error('submitProductOrder',e); return; }
-    try{
-      var orders=JSON.parse(localStorage.getItem('cafeOrders')||'[]');
-      if(!Array.isArray(orders)||!orders.length) return;
-      var order=orders[0];
-      var receiptId='receipt-'+String(order.id);
-      saveReceipt(receiptId,receipt).then(function(){
-        var latest=[];
-        try{latest=JSON.parse(localStorage.getItem('cafeOrders')||'[]');}catch(e){}
-        if(!Array.isArray(latest)||!latest.length)return;
-        latest[0].receiptId=receiptId;
-        latest[0].receiptStoredLocally=true;
-        /* نسخه کامل فیش دیگر داخل localStorage ذخیره نمی‌شود. */
-        latest[0].receiptData='';
-        localStorage.setItem('cafeOrders',JSON.stringify(latest));
-        if(typeof window.renderAdminOrders==='function') window.renderAdminOrders();
-      }).catch(function(e){
-        console.warn('receipt vault failed',e);
-        if(typeof showNotification==='function') showNotification('⚠️ فیش ثبت شد ولی ذخیره محلی آن ناموفق بود','error');
-      });
-    }catch(e){ console.warn('receipt wrapper',e); }
-  };
-
-  window.viewLocalReceipt=function(orderId){
-    var order=null;
-    try{
-      var orders=JSON.parse(localStorage.getItem('cafeOrders')||'[]');
-      order=(orders||[]).find(function(o){return String(o.id)===String(orderId);});
-    }catch(e){}
-    var rid=order && order.receiptId;
-    if(!rid){
-      if(typeof showNotification==='function') showNotification('فیش ذخیره‌شده‌ای برای این سفارش پیدا نشد','error');
-      return;
-    }
-    getReceipt(rid).then(function(src){
-      if(!src){throw new Error('receipt not found');}
-      var old=document.getElementById('kafeReceiptViewer');
-      if(old) old.remove();
-      var wrap=document.createElement('div');
-      wrap.id='kafeReceiptViewer';
-      wrap.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl;';
-      wrap.innerHTML='<div style="position:relative;max-width:95vw;max-height:95vh;background:#111;border:1px solid #c9a84c;border-radius:14px;padding:12px;text-align:center">'+
-        '<button type="button" style="position:absolute;top:6px;left:6px;border:0;border-radius:8px;padding:6px 10px;background:#c9a84c;color:#111;font-weight:700" onclick="document.getElementById(\'kafeReceiptViewer\').remove()">✕</button>'+
-        '<img src="'+escapeHtml(src)+'" alt="فیش سفارش" style="display:block;max-width:90vw;max-height:86vh;object-fit:contain;border-radius:8px;margin-top:28px">'+
-        '</div>';
-      document.body.appendChild(wrap);
-    }).catch(function(){
-      if(typeof showNotification==='function') showNotification('خواندن فیش ناموفق بود','error');
-    });
   };
 
   /* window.renderAdminOrders (localStorage) removed — superseded by server version in 18-final-production.js */
