@@ -6198,7 +6198,9 @@ async function submitProductOrder() {
       .replace(/[۰-۹]/g, function(d){ return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
       .replace(/[٠-٩]/g, function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
       .replace(/\s/g, '') : '';
-    var pin = pinEl ? (pinEl.value || '').trim() : '';
+    var pin = pinEl ? String(pinEl.value || '').trim()
+      .replace(/[۰-۹]/g, function(d){ return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+      .replace(/[٠-٩]/g, function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }) : '';
 
     if(mode === 'register' && !name){
       showNotification('لطفاً نام و نام خانوادگی را وارد کنید','error');
