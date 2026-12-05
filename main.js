@@ -975,29 +975,17 @@
         async function syncProductsToCloud(products) {
             if (!supabaseClient) return { ok:false, reason:'no-client' };
             if (!Array.isArray(products)) products = [];
+            // Never sync a local/default snapshot until the live catalogue has been read successfully.
+            if (window.__productsCloudSynced !== true) {
+                return { ok:false, reason:'catalog-not-loaded' };
+            }
             try {
-                var localIds = {};
-                for (var i = 0; i < products.length; i++) {
-                    localIds[String(Number(products[i].id))] = true;
+                var remote = await sbGet('products');
+                if (!Array.isArray(remote) || remote.length === 0) {
+                    return { ok:false, reason:'catalog-read-failed-or-empty' };
                 }
-                // حذف از سرور هر محصولی که در لیست محلی نیست
-                try {
-                    var remote = await sbGet('products');
-                    if (remote && remote.length) {
-                        for (var r = 0; r < remote.length; r++) {
-                            var rid = remote[r].local_id != null ? String(Number(remote[r].local_id)) : '';
-                            if (rid && !localIds[rid]) {
-                                try {
-                                    await supabaseClient.from('products').delete().eq('id', remote[r].id);
-                                } catch (de) { console.warn('delete orphan product', de); }
-                                try {
-                                    await supabaseClient.from('products').delete().eq('local_id', Number(rid));
-                                } catch (de2) {}
-                            }
-                        }
-                    }
-                } catch (eDel) { console.warn('orphan cleanup', eDel); }
-                // upsert باقی‌مانده
+                // IMPORTANT: never infer server-side deletions from a local snapshot.
+                // Remote products are deleted only by the explicit deleteProduct action.
                 for (var j = 0; j < products.length; j++) {
                     var p = products[j];
                     var row = {
@@ -1010,10 +998,14 @@
                         desc: p.desc || '',
                         is_active: true
                     };
-                    await sbUpsert('products', row, 'local_id');
+                    var saved = await sbUpsert('products', row, 'local_id');
+                    if (!saved) return { ok:false, reason:'product-upsert-failed' };
                 }
                 return { ok:true, count: products.length };
-            } catch (e) { console.warn('syncProductsToCloud', e); return { ok:false, reason: String(e && e.message || e) }; }
+            } catch (e) {
+                console.warn('syncProductsToCloud', e);
+                return { ok:false, reason: String(e && e.message || e) };
+            }
         }
         window.syncProductsToCloud = syncProductsToCloud;
         window.saveProductsToServer = async function() {
@@ -3236,44 +3228,63 @@ async function submitProductOrder() {
 
         async function deleteProduct(id) {
             try {
-                if (!confirm('این محصول حذف شود؟\n\nحذف از لیست محلی و سرور انجام می‌شود.')) return;
+                if (!confirm('این محصول پس از تأیید سرور از فهرست حذف می‌شود.')) return false;
                 var all = getProductsSafe();
                 var victim = null;
                 for (var i = 0; i < all.length; i++) {
-                    if (String(all[i].id) === String(id) || String(all[i].cloudId) === String(id)) { victim = all[i]; break; }
+                    if (String(all[i].id) === String(id) || String(all[i].cloudId) === String(id)) {
+                        victim = all[i];
+                        break;
+                    }
                 }
-                var products = all.filter(function(p){ return String(p.id) !== String(id) && String(p.cloudId||'') !== String(id); });
+                if (!victim) {
+                    showNotification('❌ محصول در فهرست فعلی پیدا نشد؛ تغییری اعمال نشد', 'error');
+                    return false;
+                }
+                if (!supabaseClient) {
+                    showNotification('❌ اتصال سرور در دسترس نیست؛ محصول حذف نشد', 'error');
+                    return false;
+                }
+
+                // Delete the exact server row first. Keep the local catalogue unchanged on failure.
+                var serverOk = false;
+                if (victim.cloudId) {
+                    var cloudDelete = await supabaseClient.from('products')
+                        .delete().eq('id', victim.cloudId).select('id');
+                    if (cloudDelete.error) throw cloudDelete.error;
+                    serverOk = Array.isArray(cloudDelete.data) && cloudDelete.data.length > 0;
+                }
+                if (!serverOk && victim.id != null && Number.isFinite(Number(victim.id))) {
+                    var localDelete = await supabaseClient.from('products')
+                        .delete().eq('local_id', Number(victim.id)).select('id');
+                    if (localDelete.error) throw localDelete.error;
+                    serverOk = Array.isArray(localDelete.data) && localDelete.data.length > 0;
+                }
+                if (!serverOk) {
+                    showNotification('❌ حذف محصول در سرور تأیید نشد؛ فهرست بدون تغییر باقی ماند', 'error');
+                    return false;
+                }
+
+                var products = all.filter(function(p) {
+                    return String(p.id) !== String(victim.id) &&
+                        (!victim.cloudId || String(p.cloudId || '') !== String(victim.cloudId));
+                });
                 try {
-                    var cache = products.map(function(p){ var q=Object.assign({},p); if(q.imageUrl && String(q.imageUrl).indexOf('data:image/')===0 && String(q.imageUrl).length>200000) q.imageUrl=''; return q; });
+                    var cache = products.map(function(p) {
+                        var q = Object.assign({}, p);
+                        if (q.imageUrl && String(q.imageUrl).indexOf('data:image/') === 0 && String(q.imageUrl).length > 200000) q.imageUrl = '';
+                        return q;
+                    });
                     localStorage.setItem('cafeProducts', JSON.stringify(cache));
                 } catch (eLoc) {}
                 if (typeof renderProducts === 'function') renderProducts();
                 renderAdminProducts();
-                // حذف از سرور
-                var serverOk = false;
-                try {
-                    if (supabaseClient) {
-                        if (victim && victim.cloudId) {
-                            var r1 = await supabaseClient.from('products').delete().eq('id', victim.cloudId);
-                            if (!r1.error) serverOk = true;
-                        }
-                        var r2 = await supabaseClient.from('products').delete().eq('local_id', Number(id));
-                        if (!r2.error) serverOk = true;
-                        // sync full list to clean orphans
-                        if (typeof syncProductsToCloud === 'function') {
-                            var sr = await syncProductsToCloud(products);
-                            if (sr && sr.ok) serverOk = true;
-                        }
-                    }
-                } catch (eSrv) { console.warn('delete server', eSrv); }
-                if (typeof showNotification === 'function') {
-                    showNotification(serverOk
-                        ? ('🗑️ حذف شد و از سرور هم پاک شد — باقی‌مانده: ' + products.length)
-                        : ('🗑️ از لیست محلی حذف شد. ثبت سرور: ناموفق یا آفلاین — دکمه «ثبت محصولات روی سرور» را بزنید'));
-                }
+                showNotification('🗑️ محصول از سرور حذف شد — محصولات باقی‌مانده: ' + products.length);
+                return true;
             } catch (e) {
                 console.error('deleteProduct', e);
-                alert('خطا در حذف: ' + (e && e.message ? e.message : e));
+                showNotification('❌ حذف محصول انجام نشد: ' + (e && e.message ? e.message : e), 'error');
+                return false;
             }
         }
         window.deleteProduct = deleteProduct;
