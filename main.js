@@ -4428,11 +4428,25 @@ async function submitProductOrder() {
           }
         };
 
+        async function getNotificationUser(){
+          if(!window.supabaseClient || !window.supabaseClient.auth) return null;
+          try {
+            var sr = await window.supabaseClient.auth.getSession();
+            var sessionUser = sr && sr.data && sr.data.session && sr.data.session.user;
+            if(sessionUser && sessionUser.id && !sessionUser.is_anonymous) return sessionUser;
+          } catch(e) {}
+          try {
+            var ur = await window.supabaseClient.auth.getUser();
+            var verifiedUser = ur && ur.data && ur.data.user;
+            if(verifiedUser && verifiedUser.id && !verifiedUser.is_anonymous) return verifiedUser;
+          } catch(e) {}
+          return null;
+        }
+
         window.refreshNotifBadge = async function refreshNotifBadge(){
           try {
             if (!window.supabaseClient) return 0;
-            var sr = await supabaseClient.auth.getSession();
-            var user = sr && sr.data && sr.data.session && sr.data.session.user;
+            var user = await getNotificationUser();
             if (!user) {
               var b0 = document.getElementById('notifBadge');
               var btn0 = document.getElementById('notifBellBtn');
@@ -4461,8 +4475,7 @@ async function submitProductOrder() {
 
         window.loadMyNotifications = async function loadMyNotifications(){
           if (!window.supabaseClient) return [];
-          var sr = await supabaseClient.auth.getSession();
-          var user = sr && sr.data && sr.data.session && sr.data.session.user;
+          var user = await getNotificationUser();
           if (!user) return [];
           var r = await supabaseClient.from('notifications')
             .select('id,message,type,read,created_at,created_at_ts,related_id,action_url,user_name')
