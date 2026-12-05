@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - work/stability-recovery-2026-12-05
+  pull_request:
+    branches:
+      - main
 
 jobs:
   validate:
