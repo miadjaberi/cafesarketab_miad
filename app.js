@@ -921,6 +921,65 @@
 })();
 
 
+/* ===== Public menu guard: ازدواج با جدایی =====
+   فهرست مدیریت و فهرست عمومی ممکن است جداگانه ساخته شوند.
+   کارت فقط وقتی اضافه می‌شود که رندر عمومی آن را نساخته باشد. */
+(function () {
+  'use strict';
+  if (window.__KAFE_MARRIAGE_SEPARATION_PUBLIC_CARD_V2__) return;
+  window.__KAFE_MARRIAGE_SEPARATION_PUBLIC_CARD_V2__ = true;
+
+  var modalId = 'marriageSeparationModal';
+
+  function hasCard(grid) {
+    return !!grid.querySelector(
+      '[data-modal-id="' + modalId + '"], [onclick*="' + modalId + '"]'
+    );
+  }
+
+  function addMarriageSeparationCard() {
+    var grid = document.getElementById('modalsHomeGrid');
+    if (!grid || !document.getElementById(modalId) || hasCard(grid)) return;
+
+    var card = document.createElement('div');
+    card.className = 'modals-home-item';
+    card.setAttribute('data-modal-id', modalId);
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.innerHTML =
+      '<span class="mh-icon">💔</span>' +
+      '<span class="mh-label">ازدواج با جدایی</span>';
+
+    function open() {
+      if (typeof window.openModalGlass === 'function') {
+        window.openModalGlass(modalId);
+      }
+    }
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        open();
+      }
+    });
+    grid.appendChild(card);
+  }
+
+  function start() {
+    addMarriageSeparationCard();
+    var grid = document.getElementById('modalsHomeGrid');
+    if (grid && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(addMarriageSeparationCard).observe(grid, { childList: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else {
+    start();
+  }
+})();
+
 /* ===== Online-only network gate: no tools/calculations are available offline ===== */
 (function () {
   'use strict';
