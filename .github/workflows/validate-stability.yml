@@ -1,0 +1,53 @@
+name: Kafe Stability Validation
+
+on:
+  push:
+    branches:
+      - work/stability-recovery-2026-12-05
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check main.js
+          node --check app.js
+          node --check data.js
+          node --check tools-extra.js
+          node --check modal-ui-theme.js
+          node --check nav-pages.js
+          node --check pwa-register.js
+          node --check sw.js
+
+      - name: Check HTML inline scripts and manifest
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter((m) => !/\bsrc\s*=/.test(m[1]))
+            .map((m) => m[2])
+            .filter((s) => s.trim());
+          for (const [i, source] of scripts.entries()) new Function(source);
+          JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+          console.log('Inline scripts and manifest passed.');
+          NODE
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check active Supabase Edge Functions
+        run: |
+          deno check --no-config --no-lock supabase/functions/phone-pin-auth/index.ts
+          deno check --no-config --no-lock supabase/functions/admin-telegram-otp/index.ts
