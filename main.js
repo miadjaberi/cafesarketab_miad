@@ -6222,36 +6222,21 @@ async function submitProductOrder() {
   refreshOnlineData().catch(function(e){ console.warn('online sync', e); });
   console.log('✅ Kafe Miad Stage 2 online connection loaded');
 
-/* Soft offline banner */
+/* Online-only connection status banner — never open app tools while offline. */
 (function(){
-  function syncOfflineUi(){
+  function syncOnlineStatus(){
     var online = typeof navigator !== 'undefined' ? navigator.onLine : true;
     var ban = document.getElementById('offlineBanner');
-    if (ban) ban.style.display = online ? 'none' : 'block';
+    if (ban) {
+      ban.style.display = online ? 'none' : 'block';
+      if (!online) ban.textContent = '📡 اتصال اینترنت قطع شده است؛ این نسخه فقط آنلاین کار می‌کند. پس از برقراری اتصال دوباره تلاش کنید.';
+    }
     try { document.body.classList.toggle('is-offline', !online); } catch (e) {}
   }
-  window.addEventListener('online', syncOfflineUi);
-  window.addEventListener('offline', syncOfflineUi);
-
-  window.addEventListener('offline', function(){
-    try {
-      var termsOk = false;
-      try { termsOk = localStorage.getItem('kafeTermsAccepted') === '1'; } catch (e) {}
-      var app = document.getElementById('app');
-      var appVisible = app && app.style.display !== 'none' && !app.classList.contains('hidden');
-      if (termsOk && !appVisible && typeof window.enterAppForLocalModals === 'function') {
-        window.enterAppForLocalModals('اتصال قطع شد — از دکمه وسط منو مودال‌ها را باز کنید');
-      }
-      var ban = document.getElementById('offlineBanner');
-      if (ban) {
-        ban.style.display = 'block';
-        ban.textContent = '📡 اتصال اینترنت قطع شده است؛ این نسخه فقط آنلاین کار می‌کند. پس از برقراری اتصال دوباره تلاش کنید.';
-      }
-    } catch (eOff) {}
-  });
-
-  document.addEventListener('DOMContentLoaded', syncOfflineUi);
-  setTimeout(syncOfflineUi, 500);
+  window.addEventListener('online', syncOnlineStatus);
+  window.addEventListener('offline', syncOnlineStatus);
+  document.addEventListener('DOMContentLoaded', syncOnlineStatus);
+  setTimeout(syncOnlineStatus, 500);
 })();
 
   try { if (typeof window.refreshNotifBadge === 'function') window.refreshNotifBadge(); } catch (eBadge) {}
