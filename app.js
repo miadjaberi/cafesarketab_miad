@@ -189,6 +189,9 @@
           var session = result && result.data ? result.data.session : null;
           if (session && session.user && session.user.id && !session.user.is_anonymous) {
             finish(session);
+          } else if (result && !result.error && result.data && result.data.session === null) {
+            // No saved session is a normal signed-out state, not a reason to call /user.
+            finish(null);
           } else {
             recoverUser();
           }
