@@ -4683,11 +4683,15 @@ async function submitProductOrder() {
               box.innerHTML = '<p style="color:#b00020">اتصال سرور نیست</p>';
               return;
             }
-            var isAdm = false;
+            var adminState = false;
             try {
-              if (typeof verifyOnlineAdmin === 'function') isAdm = !!(await verifyOnlineAdmin());
+              if (typeof verifyOnlineAdmin === 'function') adminState = await verifyOnlineAdmin();
             } catch (eA) {}
-            if (!isAdm) {
+            if (adminState === null) {
+              box.innerHTML = '<p style="color:#8a6a18">ارتباط با سرور برای تأیید مدیریت ناپایدار است؛ دوباره تلاش کنید.</p>';
+              return;
+            }
+            if (adminState !== true) {
               box.innerHTML = '<p style="color:#b00020">دسترسی مدیریت لازم است</p>';
               return;
             }
