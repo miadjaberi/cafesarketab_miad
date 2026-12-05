@@ -128,6 +128,40 @@
                 return null;
             }
         }
+        /* Shared online auth recovery for all user/admin data flows. */
+        window.kafeGetAuthState = async function kafeGetAuthState() {
+            if (!window.supabaseClient || !window.supabaseClient.auth) return null;
+            var auth = window.supabaseClient.auth;
+            function timed(promise, ms) {
+                return new Promise(function(resolve) {
+                    var settled = false;
+                    var timer = setTimeout(function() {
+                        if (settled) return;
+                        settled = true;
+                        resolve(null);
+                    }, ms);
+                    Promise.resolve(promise).then(function(value) {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        resolve(value);
+                    }).catch(function() {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        resolve(null);
+                    });
+                });
+            }
+            var state = await timed(auth.getSession(), 3500);
+            var session = state && state.data && state.data.session;
+            if (session && session.user && session.user.id && !session.user.is_anonymous) return session;
+            var verified = await timed(auth.getUser(), 4500);
+            var user = verified && verified.data && verified.data.user;
+            if (user && user.id && !user.is_anonymous) return { user: user };
+            return null;
+        };
+
         async function sbUploadSubscriptionReceipt(file, userId) {
             if (!supabaseClient || !file || !userId) throw new Error('اطلاعات بارگذاری فیش کامل نیست.');
             var mime=file.type||'application/octet-stream';
@@ -141,8 +175,7 @@
         async function sbUploadReceipt(data, localOrderId) {
             if (!supabaseClient || !data) return null;
             try {
-                var current = await supabaseClient.auth.getSession();
-                var session = current && current.data && current.data.session;
+                var session = await window.kafeGetAuthState();
                 if (!session || !session.user) {
                     throw new Error('نشست کاربر معتبر نیست؛ ابتدا وارد حساب شوید.');
                 }
@@ -180,9 +213,9 @@
         async function sbPullAdminData() {
             if (!supabaseClient) return false;
             try {
-                var session = await supabaseClient.auth.getSession();
-                if (!session.data || !session.data.session) return false;
-                var uid = session.data.session.user.id;
+                var session = await window.kafeGetAuthState();
+                if (!session || !session.user) return false;
+                var uid = session.user.id;
                 var prof = await supabaseClient.from('profiles').select('role').eq('id', uid).maybeSingle();
                 if (prof.error || !prof.data || prof.data.role !== 'admin') return false;
                 var cloudOrders = await supabaseClient.from('orders').select('*').order('created_at',{ascending:false}).limit(200);
@@ -2671,8 +2704,8 @@ async function submitProductOrder() {
             if(!supabaseClient) return false;
             try{
                 if(!(await verifyOnlineAdmin())) return false;
-                var ses=await supabaseClient.auth.getSession();
-                if(!ses.data||!ses.data.session)return false;
+                var ses=await window.kafeGetAuthState();
+                if(!ses||!ses.user)return false;
                 var r=await supabaseClient.from('app_settings').upsert([{key:'admin:'+key,value:value,updated_at:new Date().toISOString()}],{onConflict:'key'});
                 if(r.error){console.warn('cloudSaveAdminSetting',r.error);return false}
                 return true;
@@ -4710,8 +4743,8 @@ async function submitProductOrder() {
             }
 
             if (filter === 'all' || filter === 'unread') {
-              var srSess = await supabaseClient.auth.getSession();
-              var me = srSess && srSess.data && srSess.data.session && srSess.data.session.user;
+              var authState = await window.kafeGetAuthState();
+              var me = authState && authState.user;
               if (me) {
                 var nq = await supabaseClient.from('notifications')
                   .select('id,message,type,read,created_at,created_at_ts,related_id')
@@ -5169,8 +5202,7 @@ async function submitProductOrder() {
           if(btn){btn.disabled=true;btn.dataset.sending='1';btn.textContent='⏳ در حال ارسال و ثبت روی سرور...';btn.style.opacity='1';}
           if(st)st.textContent='لطفاً صبر کنید؛ فیش در سرور بارگذاری و درخواست ثبت می‌شود.';
           try{
-            var authState=await supabaseClient.auth.getSession();
-            var session=authState&&authState.data&&authState.data.session;
+            var session=await window.kafeGetAuthState();
             if(!session||!session.user)throw new Error('ابتدا وارد حساب کاربری شوید؛ ثبت اشتراک انجام نشد.');
             var path=await sbUploadSubscriptionReceipt(receipt,session.user.id);
             var planObj=(window.getPlanByDays&&window.getPlanByDays(days))||null;var planAmount=planObj?Number(planObj.price)||0:(window._subscriptionSelectedPlanPrice||0);var row={user_id:session.user.id,name:name,phone:phone,plan:plan,plan_id:String(days),plan_days:days,amount:planAmount||null,receipt_path:path,status:'pending',receipt_note:'',created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
@@ -6548,7 +6580,7 @@ window.calculateMarriageAge = function calculateMarriageAge(){
 (function(){
   async function getSessionUser(){
     if(!window.supabaseClient)return null;
-    try{var r=await supabaseClient.auth.getSession();return r.data&&r.data.session&&r.data.session.user||null;}catch(e){return null;}
+    try{var state=await window.kafeGetAuthState();return state&&state.user||null;}catch(e){return null;}
   }
   function escN(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
   function showOperationalModal(n){
@@ -7005,7 +7037,7 @@ document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();h
 /* ===== 15-settings-user.js ===== */
 (function(){
   async function v12GetSession(){
-    try{ if(!window.supabaseClient) return null; var r=await window.supabaseClient.auth.getSession(); return r.data&&r.data.session||null; }catch(e){return null;}
+    try{ return window.kafeGetAuthState ? await window.kafeGetAuthState() : null; }catch(e){return null;}
   }
   window.__updateUserDisplayCore=async function(user){
     try{
@@ -7178,7 +7210,7 @@ document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();h
   function sb(){ return window.supabaseClient || null; }
   function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
   function fmt(v){ if(!v)return '—'; try{return new Date(v).toLocaleString('fa-IR');}catch(e){return String(v);} }
-  async function session(){ var s=sb(); if(!s)return null; try{var r=await s.auth.getSession();return r.data&&r.data.session||null;}catch(e){return null;} }
+  async function session(){ try{return window.kafeGetAuthState?await window.kafeGetAuthState():null;}catch(e){return null;} }
   async function admin(){ var s=await session(); if(!s||!s.user||!sb())return null; try{var p=await sb().from('profiles').select('role').eq('id',s.user.id).maybeSingle(); if(p.error||!p.data||p.data.role!=='admin')return null; return s;}catch(e){return null;} }
 
   // Purchase page: server is the source of truth. localStorage is not used for displayed history/status.
