@@ -118,9 +118,8 @@
         async function ensureSupabaseSession() {
             if (!supabaseClient) return null;
             try {
-                var current = await supabaseClient.auth.getSession();
-                var session = current && current.data && current.data.session;
-                if (!session || !session.user || session.user.is_anonymous) return null;
+                var session = await window.kafeGetAuthState();
+                if (!session || !session.user || !session.user.id) return null;
                 _sbAnonReady = true;
                 return session;
             } catch (e) {
@@ -5298,7 +5297,7 @@ async function submitProductOrder() {
             var u={};try{u=JSON.parse(localStorage.getItem('cafeUser')||'{}')}catch(e){}
             var r=await supabaseClient.from('subscriptions').select('*').eq('code',code).eq('active',true).maybeSingle();
             if(r.error||!r.data){showNotification('کد نامعتبر یا منقضی است','error');return}
-            if(r.data.user_id && r.data.user_id!==(await ensureSupabaseSession()).user.id){showNotification('این کد برای کاربر دیگری صادر شده است','error');return}
+            if(r.data.user_id){var activeSession=await ensureSupabaseSession();if(!activeSession||!activeSession.user||activeSession.user.id!==r.data.user_id){showNotification('برای فعال‌سازی این کد باید با حساب دریافت‌کننده وارد شوید.','error');return}}
             await supabaseClient.from('subscriptions').update({used:true,active:false,updated_at:new Date().toISOString()}).eq('id',r.data.id);
             var exp=r.data.expiry_date||new Date(Date.now()+Number(r.data.days||1)*86400000).toISOString();
             localStorage.setItem('userSubscription',JSON.stringify({active:true,expiry:exp,plan:r.data.plan||'otp'}));
