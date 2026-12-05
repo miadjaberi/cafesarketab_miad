@@ -6194,21 +6194,75 @@ async function submitProductOrder() {
 
 /* ===== 03-feature-b.js ===== */
 // نسخه اصلاح‌شده مرحله دوم: اتصال Supabase اضافه شده؛ localStorage همچنان به‌عنوان fallback آفلاین حفظ می‌شود.
-// Optional install prompt
+// PWA installation — the install action is exposed in the existing user settings.
 var deferredPrompt = null;
+function kafeIsInstalled() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    (window.navigator && window.navigator.standalone === true);
+}
+function kafeUpdateInstallControl() {
+  var button = document.getElementById('installKafeAppBtn');
+  if (!button) return;
+  if (kafeIsInstalled()) {
+    button.style.display = 'none';
+    return;
+  }
+  button.style.display = 'block';
+  button.textContent = deferredPrompt ? '📲 نصب و افزودن به صفحه اصلی' : '📲 راهنمای افزودن به صفحه اصلی';
+}
 window.addEventListener('beforeinstallprompt', function(e) {
   e.preventDefault();
   deferredPrompt = e;
-  console.log('💡 App can be installed');
+  kafeUpdateInstallControl();
+  console.log('[Kafe PWA] Install prompt is ready.');
 });
-window.installKafeApp = function() {
-  if (!deferredPrompt) {
-    alert('برای نصب: از منوی مرورگر گزینه Add to Home Screen / نصب برنامه را بزنید');
-    return;
+window.addEventListener('appinstalled', function() {
+  deferredPrompt = null;
+  kafeUpdateInstallControl();
+  if (typeof window.showNotification === 'function') {
+    window.showNotification('✅ کافه سرکتاب میعاد به صفحه اصلی اضافه شد.');
   }
-  deferredPrompt.prompt();
-  deferredPrompt.userChoice.then(function() { deferredPrompt = null; });
+});
+window.installKafeApp = async function() {
+  if (kafeIsInstalled()) {
+    kafeUpdateInstallControl();
+    if (typeof window.showNotification === 'function') window.showNotification('برنامه از قبل روی دستگاه نصب شده است.');
+    return false;
+  }
+  if (!deferredPrompt) {
+    var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    var instructions = isIOS
+      ? 'برای افزودن برنامه در Safari، دکمه اشتراک‌گذاری را بزنید و گزینه Add to Home Screen را انتخاب کنید.'
+      : 'برای افزودن برنامه، منوی مرورگر را باز کنید و گزینه «نصب برنامه» یا «افزودن به صفحه اصلی» را بزنید. اگر این گزینه نمایش داده نمی‌شود، صفحه را در مرورگر اصلی Chrome باز کنید و اتصال اینترنت را بررسی کنید.';
+    if (typeof window.showNotification === 'function') window.showNotification(instructions);
+    else window.alert(instructions);
+    return false;
+  }
+  var promptEvent = deferredPrompt;
+  deferredPrompt = null;
+  kafeUpdateInstallControl();
+  try {
+    await promptEvent.prompt();
+    var choice = await promptEvent.userChoice;
+    if (choice && choice.outcome === 'accepted') {
+      if (typeof window.showNotification === 'function') window.showNotification('درخواست نصب پذیرفته شد؛ برنامه به صفحه اصلی اضافه می‌شود.');
+    } else {
+      if (typeof window.showNotification === 'function') window.showNotification('نصب انجام نشد؛ هر زمان خواستی دوباره اقدام کن.');
+    }
+    return !!(choice && choice.outcome === 'accepted');
+  } catch (error) {
+    console.error('[Kafe PWA] Install prompt failed:', error);
+    if (typeof window.showNotification === 'function') window.showNotification('اجرای نصب ممکن نشد؛ از منوی مرورگر گزینه افزودن به صفحه اصلی را انتخاب کن.', 'error');
+    return false;
+  } finally {
+    kafeUpdateInstallControl();
+  }
 };
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', kafeUpdateInstallControl, { once: true });
+} else {
+  kafeUpdateInstallControl();
+}
 
 
 /* ===== 04-feature-c.js ===== */
