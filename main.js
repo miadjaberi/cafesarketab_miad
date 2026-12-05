@@ -7339,7 +7339,25 @@ document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();h
     try{var r=await sb().from('subscription_requests').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;var rows=r.data||[];window.__adminSubscriptionRequestsCache=rows;if(reqList)reqList.innerHTML=rows.length?rows.map(function(x){var done=x.status==='approved'||x.status==='rejected';return '<div class="admin-item" style="flex-direction:column;align-items:stretch;gap:7px"><div><strong>⭐ '+esc(x.plan||'اشتراک')+'</strong> — '+esc(x.plan_days||'—')+' روز</div><small style="color:#1A1A1A">'+esc(x.name||'')+' · '+esc(x.phone||'')+' · '+esc(x.status||'در انتظار بررسی')+' · '+esc(fmt(x.created_at))+'</small><div class="admin-item-actions" style="justify-content:flex-start"><button type="button" onclick="event.stopPropagation();window.showAdminPurchaseDetail(\'subscription\',window.__adminSubscriptionRequestsCache.find(function(y){return String(y.id)===String('+kafeHtmlJsArg(String(x.id))+')}))">📂 جزئیات کامل</button>'+(x.receipt_path?'<button type="button" onclick="viewCloudReceipt('+kafeHtmlJsArg(String(x.receipt_path))+')">🧾 فیش</button>':'')+(done?'':'<button type="button" onclick="decideCloudSubscription('+kafeHtmlJsArg(String(x.id))+',\'approved\')">✅ تأیید و فعال‌سازی</button><button type="button" onclick="decideCloudSubscription('+kafeHtmlJsArg(String(x.id))+',\'rejected\')">❌ رد</button>')+'<button type="button" class="danger" onclick="deleteCloudSubscription('+kafeHtmlJsArg(String(x.id))+')">🗑️ حذف</button></div></div>';}).join(''):'<p style="font-size:.8rem;color:#555">درخواستی ثبت نشده است.</p>';}catch(e){if(reqList)reqList.innerHTML='<p style="color:#b00020;font-size:.8rem">خطا: '+esc(e.message||e)+'</p>';}
     try{var old=JSON.parse(localStorage.getItem('adminSubscriptions')||'[]');if(codeList)codeList.innerHTML=old.length?old.slice(0,50).map(function(x){return '<div class="admin-item"><span>🔑 '+esc(x.code)+' - '+esc(x.days)+' روز</span><button class="danger" onclick="deleteSubscription('+kafeHtmlJsArg(String(x.code))+')">🗑️</button></div>';}).join(''):'<p style="font-size:.8rem;color:#555">کد دستی وجود ندارد.</p>';}catch(e){if(codeList)codeList.innerHTML='<p style="font-size:.8rem;color:#555">کد دستی وجود ندارد.</p>';}
   };
-  window.decideCloudSubscription = async function(id,decision){var s=await admin();if(!s){showNotification('❌ دسترسی مدیریت ندارید','error');return false;}try{var reqRow=null;try{var rq=await sb().from('subscription_requests').select('id,user_id,name,plan,status').eq('id',id).maybeSingle();reqRow=rq&&rq.data;}catch(eR){}var r=await sb().rpc('admin_decide_subscription',{p_request_id:id,p_decision:decision,p_note:null});if(r.error)throw r.error;try{if(reqRow&&reqRow.user_id&&typeof window.notifyUserById==='function'){var msg=decision==='approved'?('اشتراک شما تأیید و فعال شد'+(reqRow.plan?(' — طرح: '+reqRow.plan):'')):('درخواست اشتراک شما رد شد'+(reqRow.plan?(' — طرح: '+reqRow.plan):''));await window.notifyUserById(reqRow.user_id,msg,decision==='approved'?'subscription_status':'subscription_rejected',id);}}catch(eN){console.warn('notify user sub decision',eN);}showNotification(decision==='approved'?'✅ اشتراک تأیید، فعال و نتیجه برای همان کاربر ثبت شد':'❌ درخواست اشتراک رد شد و نتیجه برای کاربر ثبت شد');await window.renderAdminSubscriptions();if(typeof window.renderAdminInbox==='function')try{await window.renderAdminInbox();}catch(eI){}return true;}catch(e){console.error('admin_decide_subscription',e);showNotification('❌ تصمیم اشتراک ثبت نشد: '+(e.message||e),'error');return false;}};
+  window.decideCloudSubscription = async function(id,decision){
+    var s=await admin();
+    if(!s){showNotification('❌ دسترسی مدیریت ندارید','error');return false;}
+    try{
+      // RPC در یک تراکنش، وضعیت درخواست/اشتراک و اعلان نهایی همان کاربر را ثبت می‌کند.
+      var r=await sb().rpc('admin_decide_subscription',{p_request_id:id,p_decision:decision,p_note:null});
+      if(r.error)throw r.error;
+      showNotification(decision==='approved'?'✅ اشتراک تأیید، فعال و نتیجه برای کاربر ثبت شد':'❌ درخواست اشتراک رد شد و نتیجه برای کاربر ثبت شد');
+      await window.renderAdminSubscriptions();
+      if(typeof window.renderAdminInbox==='function'){
+        try{await window.renderAdminInbox();}catch(eI){}
+      }
+      return true;
+    }catch(e){
+      console.error('admin_decide_subscription',e);
+      showNotification('❌ تصمیم اشتراک ثبت نشد: '+(e.message||e),'error');
+      return false;
+    }
+  };
   window.deleteCloudSubscription = async function(id){var s=await admin();if(!s){showNotification('❌ دسترسی مدیریت ندارید','error');return false;}if(!confirm('این درخواست اشتراک از سرور حذف شود؟'))return false;try{var r=await sb().from('subscription_requests').delete().eq('id',id);if(r.error)throw r.error;showNotification('🗑️ درخواست اشتراک از سرور حذف شد');await window.renderAdminSubscriptions();return true;}catch(e){showNotification('❌ حذف درخواست اشتراک انجام نشد: '+(e.message||e),'error');return false;}};
 
   (function(){
