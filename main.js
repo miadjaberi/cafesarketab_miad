@@ -2326,7 +2326,7 @@ async function submitProductOrder() {
 
             /*
              * V7 REAL ONLINE:
-             * The deployed server function is `admin-telegram-otp` version 1.
+             * The deployed server function is `admin-telegram-otp` version 3.
              * Contract:
              *   request -> { ok, challengeId, expiresIn }
              *   verify  -> { ok, access_token, refresh_token }
