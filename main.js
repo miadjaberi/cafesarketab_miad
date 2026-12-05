@@ -7092,6 +7092,8 @@ document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();h
       var app=document.getElementById('app'),reg=document.getElementById('registerScreen');
       if(app)app.style.display='none';
       if(reg)reg.style.display='flex';
+      if(window.phonePinAuthMode!=='login'&&typeof window.togglePhonePinMode==='function')window.togglePhonePinMode();
+      var loginPin=document.getElementById('regPin');if(loginPin)loginPin.value='';
       if(typeof showNotification==='function')showNotification('👋 خروج از نشست انجام شد');
     }catch(e){
       console.error('logoutUser',e);
@@ -7099,6 +7101,8 @@ document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();h
       var failedApp=document.getElementById('app'),failedReg=document.getElementById('registerScreen');
       if(failedApp)failedApp.style.display='none';
       if(failedReg)failedReg.style.display='flex';
+      if(window.phonePinAuthMode!=='login'&&typeof window.togglePhonePinMode==='function')window.togglePhonePinMode();
+      var failedPin=document.getElementById('regPin');if(failedPin)failedPin.value='';
       if(typeof showNotification==='function')showNotification('خروج از سرور تأیید نشد؛ صفحه ورود نمایش داده شد. اتصال را بررسی و دوباره تلاش کنید.','error');
     }
   };
