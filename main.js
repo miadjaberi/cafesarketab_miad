@@ -2,7 +2,7 @@
 /* CLEAN_LOCAL_TX — V22.9-RC1: فقط کلیدهای مرده/آزمایشی سکه و OTP قدیمی
    سفارش و اشتراک واقعی کاربر پاک نمی‌شود. */
 (function(){
-  var FLAG = 'kafeCleanTx_v22_9_rc1';
+  var FLAG = 'kafeCleanTx_v23_0';
   try {
     if (localStorage.getItem(FLAG) === '1') return;
     var keys = [
@@ -10,7 +10,7 @@
       'cafeOTPs','v18AdminDraft','kafeChannelJoined','kafeChannelSupportSeen_v22_8'
     ];
     keys.forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} });
-    try { sessionStorage.removeItem('kafe_miad_admin_telegram_otp_v7'); } catch(e){}
+    try { sessionStorage.removeItem('kafe_miad_admin_telegram_otp_v7'); sessionStorage.removeItem('kafe_miad_admin_telegram_otp_v8'); } catch(e){}
     try { sessionStorage.removeItem('kafeChannelSupportSeen_v22_8'); } catch(e){}
     localStorage.setItem(FLAG, '1');
   } catch(e) {}
@@ -2361,14 +2361,14 @@ async function submitProductOrder() {
             }
 
             /*
-             * V7 REAL ONLINE:
-             * The deployed server function is `admin-telegram-otp` version 3.
+             * V8 REAL ONLINE:
+             * The client accepts the current deployed v3 and the source-controlled challenge-bound function.
              * Contract:
              *   request -> { ok, challengeId, expiresIn }
              *   verify  -> { ok, access_token, refresh_token }
              * Do NOT use the older `telegram-otp` request_otp/verify_otp contract here.
              */
-            const STORAGE_KEY = 'kafe_miad_admin_telegram_otp_v7';
+            const STORAGE_KEY = 'kafe_miad_admin_telegram_otp_v8';
 
             async function invokeAdminTelegram(payload, attempts = 2) {
                 let lastError = null;
@@ -2878,6 +2878,7 @@ async function submitProductOrder() {
                 try {
                     localStorage.removeItem('cafeUser');
                     sessionStorage.removeItem('kafe_miad_admin_telegram_otp_v7');
+                    sessionStorage.removeItem('kafe_miad_admin_telegram_otp_v8');
                 } catch (storageError) {}
 
                 stopAdminHeartbeat();
