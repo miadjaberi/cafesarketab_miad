@@ -156,6 +156,10 @@
             try { state = await timed(auth.getSession(), 3500); } catch (e) {}
             var session = state && state.data && state.data.session;
             if (session && session.user && session.user.id && !session.user.is_anonymous) return session;
+            // A clean null session means the visitor is genuinely signed out.
+            // Do not call /auth/v1/user without a token; it only creates Session not found 403s.
+            if (state && !state.error && state.data && state.data.session === null) return null;
+            // getUser is reserved for a timed-out/errored local session read (e.g. Android WebView storage).
             var verified = null;
             try { verified = await timed(auth.getUser(), 4500); } catch (e) {}
             var user = verified && verified.data && verified.data.user;
