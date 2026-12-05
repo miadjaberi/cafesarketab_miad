@@ -2822,8 +2822,54 @@ async function submitProductOrder() {
             }
             try { document.body.style.overflow = ''; } catch (e) {}
         }
+
         window.openAdmin = openAdmin;
         window.closeAdmin = closeAdmin;
+
+        // خروج واقعی مدیر: فقط بستن پنل کافی نیست؛ نشست محلی Supabase هم خاتمه می‌یابد.
+        window.logoutAdmin = async function logoutAdmin() {
+            var button = document.querySelector('#adminPanel .admin-logout');
+            if (button) button.disabled = true;
+            try {
+                if (!window.supabaseClient || !window.supabaseClient.auth) {
+                    throw new Error('سرویس احراز هویت در دسترس نیست.');
+                }
+                var signedOut = await window.supabaseClient.auth.signOut({ scope: 'local' });
+                if (signedOut && signedOut.error) throw signedOut.error;
+
+                try {
+                    localStorage.removeItem('cafeUser');
+                    localStorage.removeItem('kafe_miad_admin_telegram_otp_v7');
+                } catch (storageError) {}
+
+                stopAdminHeartbeat();
+                closeAdmin();
+                var app = document.getElementById('app');
+                var register = document.getElementById('registerScreen');
+                if (app) app.style.display = 'none';
+                if (register) {
+                    register.classList.remove('hidden', 'active');
+                    register.style.display = 'flex';
+                }
+                if (window.phonePinAuthMode === 'login' && typeof window.togglePhonePinMode === 'function') {
+                    window.togglePhonePinMode();
+                }
+                var pin = document.getElementById('regPin');
+                if (pin) pin.value = '';
+                if (typeof showNotification === 'function') {
+                    showNotification('از حساب مدیریت خارج شدید؛ برای ورود کاربر، شماره و PIN را وارد کنید.');
+                }
+                return true;
+            } catch (error) {
+                console.error('logoutAdmin', error);
+                if (typeof showNotification === 'function') {
+                    showNotification('خروج امن مدیریت تأیید نشد: ' + (error && error.message ? error.message : 'خطای نامشخص'), 'error');
+                }
+                return false;
+            } finally {
+                if (button) button.disabled = false;
+            }
+        };
 
 
         function switchAdminTab(tabId) {
