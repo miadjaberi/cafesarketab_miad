@@ -2371,6 +2371,13 @@ async function submitProductOrder() {
                             }
                         } catch (_) {}
 
+                        // پاسخ‌های قطعی 4xx مانند محدودیت 429 را دوباره ارسال نکن.
+                        const responseStatus = Number(
+                            (lastError && lastError.context && lastError.context.status) ||
+                            (lastError && lastError.status) || 0
+                        );
+                        if (responseStatus >= 400 && responseStatus < 500) break;
+
                     } catch (e) {
                         lastError = e;
                     }
