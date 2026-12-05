@@ -6914,15 +6914,30 @@ function hookMessageAuthState(){
  }catch(e){console.warn('V18 message auth listener',e);}
 }
 function hookAdminMessageRefresh(){
- var prev=window.openAdmin;
- if(typeof prev!=='function'||prev.__v18MessageRefreshWrapped)return;
- var wrapped=async function(){
-  var result=await prev.apply(this,arguments);
-  if(result){setTimeout(loadAdminConversations,80);setTimeout(loadAdminConversations,450);}
-  return result;
- };
- wrapped.__v18MessageRefreshWrapped=true;
- window.openAdmin=wrapped;
+ var prevToggle=window.toggleAdmin;
+ if(typeof prevToggle==='function'&&!prevToggle.__v18MessageRefreshWrapped){
+  var wrappedToggle=async function(){
+   var result=await prevToggle.apply(this,arguments);
+   var panel=document.getElementById('adminPanel');
+   if(panel&&panel.classList.contains('active')){
+    setTimeout(loadAdminConversations,80);
+    setTimeout(loadAdminConversations,450);
+   }
+   return result;
+  };
+  wrappedToggle.__v18MessageRefreshWrapped=true;
+  window.toggleAdmin=wrappedToggle;
+ }
+ var prevOpen=window.openAdmin;
+ if(typeof prevOpen==='function'&&!prevOpen.__v18MessageRefreshWrapped){
+  var wrappedOpen=async function(){
+   var result=await prevOpen.apply(this,arguments);
+   if(result){setTimeout(loadAdminConversations,80);setTimeout(loadAdminConversations,450);}
+   return result;
+  };
+  wrappedOpen.__v18MessageRefreshWrapped=true;
+  window.openAdmin=wrappedOpen;
+ }
 }
 document.addEventListener('DOMContentLoaded',function(){hookMessageAuthState();hookAdminMessageRefresh();setTimeout(function(){loadUserMessages();loadAdminConversations();var c=sb();if(c&&c.channel){try{c.channel('v18-messages-live').on('postgres_changes',{event:'*',schema:'public',table:'conversations'},function(){loadUserMessages();loadAdminConversations();if(currentConversationId)renderUserConversation(currentConversationId);}).on('postgres_changes',{event:'*',schema:'public',table:'messages'},function(){if(currentConversationId){renderUserConversation(currentConversationId);if(document.getElementById('v18AdminConversationCard')&&document.getElementById('v18AdminConversationCard').style.display!=='none')window.v18OpenAdminConversation(currentConversationId);}}).subscribe();}catch(e){console.warn('V18 realtime',e);}}},1200);});
 /* Realtime is intentionally initialized after app.js has created the Supabase client. */
