@@ -15,15 +15,15 @@ async function rateKey(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function consumeLimit(admin: ReturnType<typeof createClient>, key: string, limit: number) {
+async function consumeLimit(admin: any, key: string, limit: number) {
   return admin.rpc("consume_phone_pin_rate_limit", { p_rate_key: key, p_limit: limit, p_window_seconds: 900 });
 }
-async function findProfile(admin: ReturnType<typeof createClient>, phone: string) {
+async function findProfile(admin: any, phone: string) {
   // This lookup is only used to detect whether registration is already taken.
   // Legacy duplicate rows must not turn a normal lookup into a 500.
   return admin.from("profiles").select("id,name,phone,role,registered_at").eq("phone", phone).limit(1).maybeSingle();
 }
-async function findProfileById(admin: ReturnType<typeof createClient>, id: string) {
+async function findProfileById(admin: any, id: string) {
   return admin.from("profiles").select("id,name,phone,role,registered_at").eq("id", id).maybeSingle();
 }
 Deno.serve(async (req: Request) => {
