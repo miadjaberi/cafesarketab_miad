@@ -2627,9 +2627,14 @@ async function submitProductOrder() {
 
                 clearPending();
 
-                if (!(await verifyOnlineAdmin())) {
+                var adminVerification = await verifyOnlineAdmin();
+                if (adminVerification === false) {
                     try { await supabaseClient.auth.signOut(); } catch (_) {}
                     showNotification('این حساب دسترسی مدیریت ندارد.', 'error');
+                    return false;
+                }
+                if (adminVerification === null) {
+                    showNotification('کد تأیید شد، اما بررسی نقش مدیریت به‌دلیل اختلال ارتباط کامل نشد؛ نشست حفظ شد. چند لحظه بعد دوباره تلاش کنید.', 'error');
                     return false;
                 }
 
