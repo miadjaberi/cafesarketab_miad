@@ -1386,8 +1386,7 @@ async function submitProductOrder() {
                 status: 'در انتظار تایید فیش',
                 date: new Date().toLocaleString('fa-IR')
             };
-            var authState = await supabaseClient.auth.getSession();
-            var session = authState && authState.data && authState.data.session;
+            var session = await window.kafeGetAuthState();
             if (!session || !session.user) {
                 showNotification('❌ ابتدا وارد حساب کاربری شوید؛ سفارش ثبت نشد', 'error');
                 return;
@@ -2681,8 +2680,8 @@ async function submitProductOrder() {
 
             // نام و اطلاعات مدیر فقط از پروفایل واقعی Supabase خوانده می‌شود.
             try {
-                var sessionNow = await supabaseClient.auth.getSession();
-                var uNow = sessionNow && sessionNow.data && sessionNow.data.session && sessionNow.data.session.user;
+                var authStateNow = await window.kafeGetAuthState();
+                var uNow = authStateNow && authStateNow.user;
                 if (uNow) {
                     var pNow = await supabaseClient.from('profiles').select('id,name,phone,role').eq('id', uNow.id).maybeSingle();
                     if (pNow && !pNow.error && pNow.data && typeof updateUserDisplay === 'function') {
@@ -4452,16 +4451,9 @@ async function submitProductOrder() {
         async function getNotificationUser(){
           if(!window.supabaseClient || !window.supabaseClient.auth) return null;
           try {
-            var sr = await window.supabaseClient.auth.getSession();
-            var sessionUser = sr && sr.data && sr.data.session && sr.data.session.user;
-            if(sessionUser && sessionUser.id && !sessionUser.is_anonymous) return sessionUser;
-          } catch(e) {}
-          try {
-            var ur = await window.supabaseClient.auth.getUser();
-            var verifiedUser = ur && ur.data && ur.data.user;
-            if(verifiedUser && verifiedUser.id && !verifiedUser.is_anonymous) return verifiedUser;
-          } catch(e) {}
-          return null;
+            var state = await window.kafeGetAuthState();
+            return state && state.user ? state.user : null;
+          } catch(e) { return null; }
         }
 
         window.refreshNotifBadge = async function refreshNotifBadge(){
@@ -6890,9 +6882,7 @@ function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'
 function fmt(v){try{return v?new Date(v).toLocaleString('fa-IR'):'';}catch(e){return String(v||'');}}
 async function session(){
  var c=sb();if(!c)return null;
- try{var r=await c.auth.getSession();var ses=r&&r.data&&r.data.session;if(ses&&ses.user)return ses;}catch(e){}
- try{var ur=await c.auth.getUser();var user=ur&&ur.data&&ur.data.user;if(user&&user.id&&!user.is_anonymous)return {user:user};}catch(e){}
- return null;
+ try{return window.kafeGetAuthState?await window.kafeGetAuthState():null;}catch(e){return null;}
 }
 async function profileFor(uid){var c=sb();if(!c||!uid)return null;try{var r=await c.from('profiles').select('name,phone').eq('id',uid).maybeSingle();return r.data||null;}catch(e){return null;}}
 function setStatus(t,err){var x=document.getElementById('v18MessageStatus');if(x){x.textContent=t;x.style.color=err?'#a00020':'';}}
