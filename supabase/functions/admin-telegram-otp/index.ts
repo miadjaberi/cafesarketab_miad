@@ -53,6 +53,8 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return json({ ok: true });
   if (req.method !== "POST") return json({ ok: false, error: "POST_REQUIRED" }, 405);
 
+  let claimedOtpId: number | null = null;
+  let claimedAt: string | null = null;
   try {
     const body = await req.json();
     const action = String(body?.action || "");
@@ -128,17 +130,23 @@ Deno.serve(async (req: Request) => {
         return json({ ok: false, message: "کد صحیح نیست یا منقضی شده است." }, 401);
       }
 
-      // Consume exactly once. Concurrent verification requests cannot reuse the same OTP.
+      // Claim the challenge atomically while the server creates the Auth session.
+      // If any server-side step fails, the outer catch releases this claim so the
+      // same still-valid OTP can be retried instead of being burned prematurely.
+      const claimAt = new Date().toISOString();
       const consumed = await client.from("telegram_otp")
-        .update({ used_at: new Date().toISOString() })
+        .update({ used_at: claimAt })
         .eq("id", record.id)
+        .eq("attempts", attempts)
         .is("used_at", null)
         .select("id")
         .maybeSingle();
-      if (consumed.error) throw new Error("otp_consume_error");
+      if (consumed.error) throw new Error("otp_claim_error");
       if (!consumed.data) {
-        return json({ ok: false, message: "این کد قبلاً استفاده شده است؛ کد تازه درخواست کنید." }, 409);
+        return json({ ok: false, message: "درخواست تأیید دیگری در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید." }, 409);
       }
+      claimedOtpId = Number(record.id);
+      claimedAt = claimAt;
 
       const users = await client.auth.admin.listUsers({ page: 1, perPage: 1000 });
       if (users.error) throw new Error("admin_user_lookup_error");
@@ -187,7 +195,19 @@ Deno.serve(async (req: Request) => {
 
     return json({ ok: false, message: "عملیات ناشناخته است." }, 400);
   } catch (error) {
+    // Roll back only this request's claim. If the database is temporarily
+    // unavailable, the challenge remains protected rather than being reused.
+    if (claimedOtpId !== null && claimedAt) {
+      try {
+        await db().from("telegram_otp")
+          .update({ used_at: null })
+          .eq("id", claimedOtpId)
+          .eq("used_at", claimedAt);
+      } catch (releaseError) {
+        console.error("otp_claim_release_failed", releaseError);
+      }
+    }
     console.error(error);
-    return json({ ok: false, message: "خطای داخلی سرویس ورود. لطفاً دوباره تلاش کنید." }, 500);
+    return json({ ok: false, message: "ورود مدیریت کامل نشد؛ کد هنوز در صورت اعتبار قابل تلاش مجدد است." }, 500);
   }
 });
