@@ -6205,22 +6205,43 @@ async function submitProductOrder() {
       // اگر نشست ناشناس قدیمی هنوز روی همین دستگاه موجود است، فقط همان نشست را برای مهاجرت امن می‌فرستیم.
       var legacyAccessToken = '';
       try {
-        var currentAuthState = await supabaseClient.auth.getSession();
+        // نشست قدیمی فقط برای مهاجرت لازم است؛ نباید گیرکردن getSession ورود عادی را متوقف کند.
+        var currentAuthState = await new Promise(function(resolve) {
+          var settled = false;
+          var timer = setTimeout(function(){ finish(null); }, 1500);
+          function finish(value) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(value);
+          }
+          try {
+            Promise.resolve(supabaseClient.auth.getSession()).then(finish, function(){ finish(null); });
+          } catch (sessionReadError) { finish(null); }
+        });
         legacyAccessToken = currentAuthState && currentAuthState.data && currentAuthState.data.session
           ? currentAuthState.data.session.access_token || '' : '';
       } catch(sessionReadError) {}
       var authHeaders = {'Content-Type':'application/json','apikey':SUPABASE_KEY};
       if (legacyAccessToken) authHeaders.Authorization = 'Bearer ' + legacyAccessToken;
-      var response = await fetch(SUPABASE_URL + '/functions/v1/phone-pin-auth',{
-        method:'POST',
-        headers:authHeaders,
-        body:JSON.stringify({
-          action: mode,
-          name: mode === 'register' ? name : '',
-          phone: phone,
-          pin: pin
-        })
-      });
+      var requestController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var requestTimer = requestController ? setTimeout(function(){ requestController.abort(); }, 15000) : null;
+      var response;
+      try {
+        response = await fetch(SUPABASE_URL + '/functions/v1/phone-pin-auth',{
+          method:'POST',
+          headers:authHeaders,
+          body:JSON.stringify({
+            action: mode,
+            name: mode === 'register' ? name : '',
+            phone: phone,
+            pin: pin
+          }),
+          signal: requestController ? requestController.signal : undefined
+        });
+      } finally {
+        if (requestTimer) clearTimeout(requestTimer);
+      }
       var result = null;
       try { result = await response.json(); } catch(parseError) {}
       if(!response.ok){
