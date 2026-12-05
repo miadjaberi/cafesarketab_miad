@@ -6175,7 +6175,7 @@ async function submitProductOrder() {
     if (typeof prev !== 'function') return;
     window.switchAdminTab = function(tab) {
       var r = prev.apply(this, arguments);
-      if (tab === 'messages') setTimeout(function(){ if (typeof loadAdminConversations === 'function') loadAdminConversations(); }, 0);
+      if (tab === 'messages') setTimeout(function(){ if (typeof window.v18LoadAdminMessages === 'function') window.v18LoadAdminMessages(); }, 0);
       if (tab === 'products') setTimeout(function(){ if (typeof window.renderAdminOrders === 'function') window.renderAdminOrders(); }, 0);
       if (tab === 'inbox') setTimeout(function(){ if (typeof window.renderAdminInbox === 'function') window.renderAdminInbox('all'); }, 0);
       if (tab === 'subscriptions') setTimeout(function(){ if (typeof window.renderAdminSubscriptions === 'function') window.renderAdminSubscriptions(); if (typeof window.renderAdminPlanPricesForm === 'function') window.renderAdminPlanPricesForm(); }, 0);
@@ -6552,4 +6552,143 @@ async function submitProductOrder() {
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
   else boot();
+})();
+
+/* ===== 14-messaging.js ===== */
+(function(){
+'use strict';
+var sb=function(){return window.supabaseClient||window.v12Supabase||null};
+var currentConversationId=null;
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
+function fmt(v){try{return v?new Date(v).toLocaleString('fa-IR'):'';}catch(e){return String(v||'');}}
+async function session(){
+ var c=sb();if(!c)return null;
+ try{
+  if(typeof window.kafeGetAuthState==='function'){
+   var recovered=await window.kafeGetAuthState();
+   if(recovered&&recovered.user&&recovered.user.id)return recovered;
+  }
+ }catch(e){}
+ try{var r=await c.auth.getSession();return r.data&&r.data.session||null;}catch(e){return null;}
+}
+async function profileFor(uid){var c=sb();if(!c||!uid)return null;try{var r=await c.from('profiles').select('name,phone').eq('id',uid).maybeSingle();return r.data||null;}catch(e){return null;}}
+function setStatus(t,err){var x=document.getElementById('v18MessageStatus');if(x){x.textContent=t;x.style.color=err?'#a00020':'';}}
+async function loadUserMessages(){
+ var c=sb(),list=document.getElementById('v18UserConversationList');if(!list)return;
+ var ses=await session();if(!ses){setStatus('برای ارسال و مشاهده پیام‌ها باید وارد حساب کاربری باشید.',true);list.innerHTML='<div class="settings-empty">ابتدا وارد حساب شوید.</div>';return;}
+ setStatus('پیام‌ها و پاسخ‌ها از سرور دریافت می‌شوند.','');
+ try{
+  var r=await c.from('conversations').select('id,subject,status,created_at,updated_at').eq('user_id',ses.user.id).order('updated_at',{ascending:false}).limit(30);
+  if(r.error)throw r.error;var rows=r.data||[];
+  if(!rows.length){list.innerHTML='<div class="settings-empty">هنوز گفتگویی ندارید.</div>';return;}
+  list.innerHTML=rows.map(function(x){return '<div class="v18-conversation-item '+(String(x.id)===String(currentConversationId)?'active':'')+'" onclick="v18OpenUserConversation('+kafeHtmlJsArg(String(x.id))+')"><strong>'+esc(x.subject||'بدون موضوع')+'</strong><div class="muted">'+esc(x.status||'open')+' · '+esc(fmt(x.updated_at||x.created_at))+'</div></div>';}).join('');
+ }catch(e){list.innerHTML='<div class="settings-empty">خطا در دریافت پیام‌ها: '+esc(e.message||e)+'</div>';}
+}
+async function renderUserConversation(id){
+ var c=sb(),ses=await session(),list=document.getElementById('v18UserConversationList');if(!c||!ses||!id)return;
+ var r=await c.from('messages').select('id,content,sender_id,is_from_admin,created_at,body,text').eq('conversation_id',id).order('created_at',{ascending:true});
+ if(r.error){setStatus('خطا در دریافت گفتگو: '+r.error.message,true);return;}
+ var box=document.getElementById('v18UserConversationViewer');if(!box){box=document.createElement('div');box.id='v18UserConversationViewer';box.className='v18-admin-message-list';list.parentNode.insertBefore(box,list);}
+ box.innerHTML=(r.data||[]).map(function(m){var text=m.content||m.body||m.text||'';return '<div class="v18-bubble '+(m.is_from_admin?'admin':'user')+'">'+esc(text)+'<small>'+esc(m.is_from_admin?'مدیریت':'شما')+' · '+esc(fmt(m.created_at))+'</small></div>';}).join('')||'<div class="settings-empty">پیامی ثبت نشده است.</div>';
+}
+window.v18OpenUserConversation=async function(id){currentConversationId=id;await loadUserMessages();await renderUserConversation(id);};
+window.v18SendUserMessage=async function(){
+ var c=sb(),ses=await session(),subject=(document.getElementById('v18MessageSubject')||{}).value||'',body=(document.getElementById('v18MessageBody')||{}).value||'',btn=document.getElementById('v18SendMessageBtn');
+ subject=subject.trim();body=body.trim();if(!c||!ses){setStatus('برای ارسال پیام وارد حساب شوید.',true);return;}if(!body){setStatus('متن پیام را وارد کنید.',true);return;}
+ if(btn)btn.disabled=true;
+ try{
+  var cr=await c.from('conversations').insert([{user_id:ses.user.id,subject:subject||'پیام کاربر',status:'open'}]).select('id').single();if(cr.error)throw cr.error;
+  var mr=await c.from('messages').insert([{conversation_id:cr.data.id,user_id:ses.user.id,sender_id:ses.user.id,content:body,body:body,text:body,is_from_admin:false,type:'other',type_name:'پیام کاربر',subject:subject||'پیام کاربر',status:'جدید'}]).select('id').single();
+  if(mr.error)throw mr.error;
+  document.getElementById('v18MessageSubject').value='';document.getElementById('v18MessageBody').value='';currentConversationId=cr.data.id;setStatus('✅ پیام در سرور ثبت شد.');await loadUserMessages();await renderUserConversation(currentConversationId);
+ }catch(e){console.error('V18 user message',e);setStatus('❌ ثبت پیام ناموفق بود: '+(e.message||e),true);}finally{if(btn)btn.disabled=false;}
+};
+async function isAdmin(){var c=sb(),ses=await session();if(!c||!ses)return false;try{var r=await c.from('profiles').select('role').eq('id',ses.user.id).maybeSingle();return !!(r.data&&r.data.role==='admin');}catch(e){return false;}}
+async function loadAdminConversations(){
+ var c=sb(),list=document.getElementById('v18AdminConversationList');if(!list)return;if(!(await isAdmin())){list.innerHTML='<p style="color:#a00020">دسترسی مدیریت لازم است.</p>';return;}
+ try{var r=await c.from('conversations').select('id,user_id,subject,status,created_at,updated_at').order('updated_at',{ascending:false}).limit(100);if(r.error)throw r.error;var rows=r.data||[];window.__v18Conversations=rows;
+  list.innerHTML=rows.length?rows.map(function(x){return '<div class="v18-conversation-item '+(String(x.id)===String(currentConversationId)?'active':'')+'" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px"><div style="flex:1;min-width:0;cursor:pointer" onclick="v18OpenAdminConversation('+kafeHtmlJsArg(String(x.id))+')"><strong>'+esc(x.subject||'بدون موضوع')+'</strong><div class="muted">کاربر: '+esc(x.user_id)+' · '+esc(x.status)+' · '+esc(fmt(x.updated_at||x.created_at))+'</div></div><button type="button" class="danger" title="حذف گفتگو" onclick="event.stopPropagation();v18DeleteAdminConversation('+kafeHtmlJsArg(String(x.id))+')" style="flex-shrink:0;padding:6px 10px;border-radius:8px;border:0;cursor:pointer;background:#a00020;color:#fff;font-size:0.75rem">🗑️ حذف</button></div>';}).join(''):'<p style="color:#666;font-size:.8rem">پیامی ثبت نشده است.</p>';
+ }catch(e){list.innerHTML='<p style="color:#a00020;font-size:.8rem">خطا: '+esc(e.message||e)+'</p>';}
+}
+
+window.v18DeleteAdminMessage=async function(msgId,convId){
+  try{
+    if(!(await isAdmin())){showNotification('دسترسی مدیریت لازم است','error');return;}
+    if(!msgId){showNotification('شناسه پیام نامعتبر','error');return;}
+    if(!confirm('این پیام حذف شود؟'))return;
+    var c=sb();if(!c){showNotification('اتصال سرور نیست','error');return;}
+    var r=await c.from('messages').delete().eq('id',msgId);
+    if(r.error)throw r.error;
+    showNotification('✅ پیام حذف شد');
+    if(convId) await window.v18OpenAdminConversation(convId);
+  }catch(e){console.error('v18DeleteAdminMessage',e);showNotification('حذف پیام ناموفق: '+(e.message||e),'error');}
+};
+window.v18DeleteAdminConversation=async function(convId){
+  try{
+    if(!(await isAdmin())){showNotification('دسترسی مدیریت لازم است','error');return;}
+    if(!convId){showNotification('شناسه گفتگو نامعتبر','error');return;}
+    if(!confirm('کل این گفتگو و همه پیام‌هایش برای همیشه حذف شود؟'))return;
+    var c=sb();if(!c){showNotification('اتصال سرور نیست','error');return;}
+    var dm=await c.from('messages').delete().eq('conversation_id',convId);
+    if(dm.error) console.warn('messages delete',dm.error);
+    var dc=await c.from('conversations').delete().eq('id',convId);
+    if(dc.error)throw dc.error;
+    if(String(currentConversationId)===String(convId)){
+      currentConversationId=null;
+      var card=document.getElementById('v18AdminConversationCard');
+      if(card)card.style.display='none';
+      var ml=document.getElementById('v18AdminMessageList');if(ml)ml.innerHTML='';
+      var hd=document.getElementById('v18AdminConversationHeader');if(hd)hd.innerHTML='';
+    }
+    showNotification('✅ گفتگو حذف شد');
+    await loadAdminConversations();
+  }catch(e){console.error('v18DeleteAdminConversation',e);showNotification('حذف گفتگو ناموفق: '+(e.message||e),'error');}
+};
+
+window.v18OpenAdminConversation=async function(id){currentConversationId=id;var c=sb();if(!c||!(await isAdmin()))return;var card=document.getElementById('v18AdminConversationCard');if(card)card.style.display='block';var header=document.getElementById('v18AdminConversationHeader'),list=document.getElementById('v18AdminMessageList');var row=(window.__v18Conversations||[]).find(function(x){return String(x.id)===String(id);});if(header)header.innerHTML='<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><h4 style="margin:0">💬 '+esc(row&&row.subject||'گفتگو')+'</h4><div style="font-size:.7rem;color:#666;margin-top:5px">کاربر: '+esc(row&&row.user_id||'')+' · وضعیت: '+esc(row&&row.status||'')+'</div></div><button type="button" class="danger" onclick="v18DeleteAdminConversation('+kafeHtmlJsArg(String(id))+')" style="padding:8px 12px;border-radius:8px;border:0;cursor:pointer;background:#a00020;color:#fff;font-size:0.78rem;white-space:nowrap">🗑️ حذف گفتگو</button></div>';
+ var r=await c.from('messages').select('id,content,body,text,sender_id,is_from_admin,created_at').eq('conversation_id',id).order('created_at',{ascending:true});if(r.error){if(list)list.innerHTML='<p style="color:#a00020">'+esc(r.error.message)+'</p>';return;}if(list)list.innerHTML=(r.data||[]).map(function(m){var mid=m.id!=null?String(m.id):'';return '<div class="v18-bubble '+(m.is_from_admin?'admin':'user')+'" style="position:relative">'+esc(m.content||m.body||m.text||'')+'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><small>'+esc(m.is_from_admin?'مدیریت':'کاربر')+' · '+esc(fmt(m.created_at))+'</small>'+(mid?'<button type="button" onclick="v18DeleteAdminMessage('+kafeHtmlJsArg(mid)+','+kafeHtmlJsArg(String(id))+')" style="padding:2px 8px;font-size:0.7rem;border-radius:6px;border:1px solid rgba(160,0,32,0.5);background:rgba(160,0,32,0.15);color:#c00;cursor:pointer">حذف پیام</button>':'')+'</div></div>';}).join('')||'<p style="color:#666">پیامی وجود ندارد.</p>';if(list)list.scrollTop=list.scrollHeight;};
+window.v18SendAdminReply=async function(){var c=sb(),ses=await session(),input=document.getElementById('v18AdminReply'),text=(input&&input.value||'').trim();if(!c||!ses||!(await isAdmin())){showNotification('❌ دسترسی مدیریت ندارید','error');return;}if(!currentConversationId||!text){showNotification('متن پاسخ را وارد کنید','error');return;}try{var cr=await c.from('conversations').select('user_id,subject').eq('id',currentConversationId).single();if(cr.error)throw cr.error;var prof=await profileFor(cr.data.user_id);var mr=await c.from('messages').insert([{conversation_id:currentConversationId,sender_id:ses.user.id,content:text,body:text,text:text,is_from_admin:true,type:'other',type_name:'پاسخ مدیریت',subject:cr.data.subject||'پاسخ مدیریت',status:'پاسخ داده شد'}]).select('id').single();if(mr.error)throw mr.error;var ur=await c.from('conversations').update({updated_at:new Date().toISOString(),status:'open'}).eq('id',currentConversationId);if(ur.error)throw ur.error;await c.from('notifications').insert([{user_id:cr.data.user_id,user_phone:prof&&prof.phone||null,user_name:prof&&prof.name||null,message:'پاسخ جدید مدیریت برای شما ثبت شد.',type:'message',read:false,related_id:String(currentConversationId),action_url:null}]);input.value='';showNotification('✅ پاسخ در سرور ثبت شد');await window.v18OpenAdminConversation(currentConversationId);}catch(e){console.error('V18 admin reply',e);showNotification('❌ ثبت پاسخ ناموفق بود: '+(e.message||e),'error');}};
+window.v18CloseConversation=async function(){var c=sb();if(!c||!(await isAdmin())||!currentConversationId)return;try{var r=await c.from('conversations').update({status:'closed',updated_at:new Date().toISOString()}).eq('id',currentConversationId);if(r.error)throw r.error;showNotification('🔒 گفتگو بسته شد');await window.v18OpenAdminConversation(currentConversationId);}catch(e){showNotification('❌ بستن گفتگو ناموفق بود: '+(e.message||e),'error');}};
+window.v18LoadAdminMessages=loadAdminConversations;
+/* switchAdminTab messages hook merged into final production wrapper */
+document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){loadUserMessages();loadAdminConversations();var c=sb();if(c&&c.channel){try{c.channel('v18-messages-live').on('postgres_changes',{event:'*',schema:'public',table:'conversations'},function(){loadUserMessages();loadAdminConversations();if(currentConversationId)renderUserConversation(currentConversationId);}).on('postgres_changes',{event:'*',schema:'public',table:'messages'},function(){if(currentConversationId){renderUserConversation(currentConversationId);if(document.getElementById('v18AdminConversationCard')&&document.getElementById('v18AdminConversationCard').style.display!=='none')window.v18OpenAdminConversation(currentConversationId);}}).subscribe();}catch(e){console.warn('V18 realtime',e);}}},1200);});
+/* Realtime is intentionally initialized after app.js has created the Supabase client. */
+
+})();
+
+
+/* ===== Auth-aware messaging restore ===== */
+(function(){
+ 'use strict';
+ function refreshMessages(){
+  if(typeof window.v18LoadAdminMessages==='function') window.v18LoadAdminMessages();
+  if(typeof window.v18LoadUserMessages==='function') window.v18LoadUserMessages();
+ }
+ function hookAdminOpen(){
+  var prev=window.toggleAdmin;
+  if(typeof prev!=='function'||prev.__v18MessageRefreshWrapped)return;
+  var wrapped=async function(){
+   var result=await prev.apply(this,arguments);
+   var panel=document.getElementById('adminPanel');
+   if(panel&&panel.classList.contains('active')){
+    setTimeout(function(){if(typeof window.v18LoadAdminMessages==='function')window.v18LoadAdminMessages();},100);
+    setTimeout(function(){if(typeof window.v18LoadAdminMessages==='function')window.v18LoadAdminMessages();},500);
+   }
+   return result;
+  };
+  wrapped.__v18MessageRefreshWrapped=true;
+  window.toggleAdmin=wrapped;
+ }
+ function bind(){
+  var c=window.supabaseClient||window.v12Supabase;
+  if(c&&c.auth&&typeof c.auth.onAuthStateChange==='function'){
+   c.auth.onAuthStateChange(function(event){
+    if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED'||event==='SIGNED_OUT')setTimeout(refreshMessages,150);
+   });
+  }
+  hookAdminOpen();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});
+ else setTimeout(bind,0);
+ window.v18LoadUserMessages=refreshMessages;
 })();
