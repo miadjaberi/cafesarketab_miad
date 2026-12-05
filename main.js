@@ -4580,6 +4580,7 @@ async function submitProductOrder() {
           var activeClient = null;
           var activeUserId = null;
           var channel = null;
+          var syncQueue = Promise.resolve();
           async function syncNotificationChannel(){
             var client = window.supabaseClient;
             if(!client || !client.auth || typeof client.channel !== 'function') return;
@@ -4617,17 +4618,23 @@ async function submitProductOrder() {
                 .subscribe();
             } catch(e) { console.warn('Kafe notification realtime', e); channel = null; }
           }
+          function queueSync(){
+            syncQueue = syncQueue.then(syncNotificationChannel).catch(function(e){
+              console.warn('Kafe notification sync', e);
+            });
+            return syncQueue;
+          }
           function bind(){
             var client = window.supabaseClient;
             if(!client || !client.auth) return;
             try {
               client.auth.onAuthStateChange(function(event){
                 if(event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION' || event === 'SIGNED_OUT'){
-                  setTimeout(syncNotificationChannel, 0);
+                  setTimeout(queueSync, 0);
                 }
               });
             } catch(e) { console.warn('Kafe notification auth hook', e); }
-            syncNotificationChannel();
+            queueSync();
           }
           if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind, {once:true});
           else bind();
