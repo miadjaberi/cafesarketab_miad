@@ -23,8 +23,8 @@
 
 ### 2026-12-12 — ایجاد دفترچهٔ کار (این رکورد)
 - **چه کاری:** شاخهٔ مستندسازی ایجاد شد تا تاریخچهٔ قابل‌اثبات پروژه در این فایل ثبت شود.
-- **شاخه، مسیر و پیوند:** `docs/worklog`؛ مسیر `WORKLOG.md`؛ [شاخه](https://github.com/miadjaberi/cafesarketab_miad/tree/docs/worklog). کامیت و PR پس از ایجاد فایل درج می‌شوند.
-- **وضعیت:** ناقص — فایل ثبت شده و PR باید ساخته و بررسی شود.
+- **شاخه، مسیر و پیوند:** `docs/worklog`؛ مسیر `WORKLOG.md`؛ [شاخه](https://github.com/miadjaberi/cafesarketab_miad/tree/docs/worklog). کامیت و PR در رکورد بالاتر ثبت شده‌اند.
+- **وضعیت:** ناقص — فایل ثبت شده و PR شمارهٔ ۵۵ باز است؛ Merge فقط با تأیید کاربر انجام می‌شود.
 - **مدرک:** [شاخهٔ مستندسازی](https://github.com/miadjaberi/cafesarketab_miad/tree/docs/worklog).
 - **اثر روی سایت زنده:** ندارد.
 - **کار بعدی:** ساخت PR بدون Merge و درج پیوند نهایی در گزارش کار.
