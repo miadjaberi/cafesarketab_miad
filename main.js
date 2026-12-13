@@ -2600,7 +2600,12 @@ async function submitProductOrder() {
                         (verify && verify.error && verify.error.status) || 0
                     );
 
-                    if (responseStatus !== 401 && responseStatus !== 429) {
+                    if (responseStatus === 429) {
+                        clearPending();
+                        showNotification(serverMessage || 'تعداد تلاش‌های کد تمام شد؛ دوباره ورود مدیریت را آغاز کنید تا کد تازه دریافت شود.', 'error');
+                        return false;
+                    }
+                    if (responseStatus !== 401) {
                         showNotification(serverMessage || 'تأیید کد توسط سرور انجام نشد؛ اتصال اینترنت را بررسی کنید.', 'error');
                         return false;
                     }
