@@ -2568,37 +2568,45 @@ async function submitProductOrder() {
                     showNotification('کد قبلی هنوز معتبر است؛ کد جدید ارسال نمی‌کنیم.');
                 }
 
-                const code = await openOtpModal(
+                let code = await openOtpModal(
                     pending.challengeId,
                     pending.expiresIn || 300
                 );
-
                 if (code === null) return false;
 
-                const verify = await invokeAdminTelegram({
-                    action: 'verify',
-                    challengeId: pending.challengeId,
-                    code: code
-                });
+                let verify = null;
+                while (code !== null) {
+                    verify = await invokeAdminTelegram({
+                        action: 'verify',
+                        challengeId: pending.challengeId,
+                        code: code
+                    });
 
-                if (verify.error || !verify.data || verify.data.ok !== true) {
+                    if (!verify.error && verify.data && verify.data.ok === true) break;
+
                     console.warn(
                         'Telegram OTP verify failed:',
                         verify.error || verify.data,
                         verify.detail || ''
                     );
-
                     const serverMessage = parseServerError(verify);
-
-                    showNotification(
-                        serverMessage ||
-                        'تأیید کد توسط سرور انجام نشد.',
-                        'error'
+                    const responseStatus = Number(
+                        (verify && verify.error && verify.error.context && verify.error.context.status) ||
+                        (verify && verify.error && verify.error.status) || 0
                     );
 
-                    // Keep the challenge so the user can retry while it is valid.
-                    return false;
+                    if (responseStatus !== 401 && responseStatus !== 429) {
+                        showNotification(serverMessage || 'تأیید کد توسط سرور انجام نشد؛ اتصال اینترنت را بررسی کنید.', 'error');
+                        return false;
+                    }
+
+                    code = await openOtpModal(
+                        pending.challengeId,
+                        pending.expiresIn || 300,
+                        serverMessage || (responseStatus === 429 ? 'تعداد تلاش‌های کد تمام شد؛ کد تازه درخواست کنید.' : 'کد یا رمز اشتباه است.')
+                    );
                 }
+                if (code === null || !verify || !verify.data || verify.data.ok !== true) return false;
 
                 const accessToken = verify.data.access_token;
                 const refreshToken = verify.data.refresh_token;
@@ -6161,7 +6169,24 @@ async function submitProductOrder() {
 
   /* ---------- phone + PIN auth: explicit register/login modes ---------- */
   window.phonePinAuthMode = 'register';
+  function setAuthFeedback(message){
+    var box = document.getElementById('authInlineFeedback');
+    if(!box){
+      var anchor = document.getElementById('authModeDescription');
+      if(!anchor || !anchor.parentNode) return;
+      box = document.createElement('div');
+      box.id = 'authInlineFeedback';
+      box.setAttribute('role','alert');
+      box.setAttribute('aria-live','assertive');
+      box.style.cssText = 'display:none;margin:10px 0;padding:10px 12px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:13px;font-weight:700;line-height:1.7;text-align:center;';
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    }
+    box.textContent = String(message || '');
+    box.style.display = message ? 'block' : 'none';
+  }
+
   window.togglePhonePinMode = function(){
+    setAuthFeedback('');
     var mode = window.phonePinAuthMode === 'register' ? 'login' : 'register';
     window.phonePinAuthMode = mode;
     var nameEl = document.getElementById('regName');
@@ -6221,6 +6246,7 @@ async function submitProductOrder() {
     }
 
     var submit = document.getElementById('authSubmitButton');
+    setAuthFeedback('');
     if(submit) submit.disabled = true;
     try{
       // اگر نشست ناشناس قدیمی هنوز روی همین دستگاه موجود است، فقط همان نشست را برای مهاجرت امن می‌فرستیم.
@@ -6271,7 +6297,10 @@ async function submitProductOrder() {
           throw new Error('این شماره قبلاً ثبت شده است؛ از گزینه «ورود با شماره و PIN» استفاده کنید.');
         }
         if((response.status === 401 || response.status === 403) && mode === 'login'){
-          throw new Error('PIN اشتباه است یا ورود به این حساب مجاز نیست. شماره و PIN را بررسی کنید.');
+          throw new Error('کد یا رمز اشتباه است. شماره و PIN را بررسی کنید.');
+        }
+        if(response.status === 429 && mode === 'login'){
+          throw new Error(serverMessage || 'چند بار اشتباه زدی؛ ۱۵ دقیقه بعد دوباره امتحان کن.');
         }
         if(response.status === 404 && mode === 'login'){
           throw new Error('برای این شماره حسابی پیدا نشد؛ ابتدا ثبت‌نام کنید.');
@@ -6324,7 +6353,9 @@ async function submitProductOrder() {
       showNotification(mode === 'register' ? 'ثبت‌نام با موفقیت انجام شد.' : 'ورود با موفقیت انجام شد.');
     }catch(e){
       console.error('phone-pin-auth entry', e);
-      showNotification('ورود/ثبت‌نام انجام نشد: ' + (e && e.message ? e.message : 'خطای نامشخص'), 'error');
+      var authError = e && e.message ? e.message : 'خطای نامشخص';
+      setAuthFeedback(authError);
+      showNotification(authError, 'error');
     }finally{
       if(submit) submit.disabled = false;
     }
