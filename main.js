@@ -2438,7 +2438,7 @@ async function submitProductOrder() {
                 return message;
             }
 
-            function openOtpModal(challengeId, expiresIn) {
+            function openOtpModal(challengeId, expiresIn, initialError) {
                 return new Promise(resolve => {
                     // Create the OTP dialog at runtime so it can never depend on
                     // a hidden/missing HTML fragment or a parent stacking context.
@@ -2457,6 +2457,7 @@ async function submitProductOrder() {
                         '<div style="text-align:center;margin:10px 0 16px;color:#444;line-height:1.8;">کد ۶ رقمی ارسال‌شده به تلگرام مدیریت را وارد کنید.</div>' +
                         '<input id="telegramOtpInput" type="tel" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="کد شش رقمی مدیریت" placeholder="کد ۶ رقمی" style="display:block;width:100%;height:58px;box-sizing:border-box;text-align:center;font-size:28px;font-weight:800;letter-spacing:8px;direction:ltr;padding:10px;border:2px solid #d4af37;border-radius:14px;background:#fff;color:#111;outline:none;">' +
                         '<div id="telegramOtpCountdown" style="text-align:center;margin:10px 0;color:#777;font-size:13px;min-height:20px;"></div>' +
+                        '<div id="telegramOtpError" role="alert" aria-live="assertive" style="display:' + (initialError ? 'block' : 'none') + ';margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:14px;font-weight:700;line-height:1.7;text-align:center;">' + (initialError ? String(initialError).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]); }) : '') + '</div>' +
                         '<div style="display:flex;gap:8px;">' +
                         '<button type="button" id="telegramOtpVerifyBtn" style="flex:1;padding:13px;border:0;border-radius:12px;background:#8B4513;color:#fff;font-weight:800;">تأیید و ورود به پنل</button>' +
                         '<button type="button" id="telegramOtpCancelBtn" style="flex:1;padding:13px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#555;">انصراف</button>' +
@@ -2467,6 +2468,7 @@ async function submitProductOrder() {
                     const verifyBtn = document.getElementById('telegramOtpVerifyBtn');
                     const cancelBtn = document.getElementById('telegramOtpCancelBtn');
                     const countdown = document.getElementById('telegramOtpCountdown');
+                    const otpError = document.getElementById('telegramOtpError');
                     let finished = false;
                     const ttl = Math.max(1, Number(expiresIn) || 300);
                     const expiresAt = Date.now() + ttl * 1000;
@@ -2512,7 +2514,10 @@ async function submitProductOrder() {
                     verifyBtn.onclick = function(e) {
                         e.preventDefault();
                         const code = String(input.value || '').replace(/\D/g, '').slice(0, 6);
-                        if (!/^\d{6}$/.test(code)) { showNotification('کد باید دقیقاً ۶ رقم باشد.', 'error'); refocus(); return; }
+                        if (!/^\d{6}$/.test(code)) {
+                            if (otpError) { otpError.textContent = 'کد باید دقیقاً ۶ رقم باشد.'; otpError.style.display = 'block'; }
+                            refocus(); return;
+                        }
                         finish(code);
                     };
                     cancelBtn.onclick = function(e) { e.preventDefault(); finish(null); };
