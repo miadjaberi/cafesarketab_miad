@@ -2481,7 +2481,10 @@ async function submitProductOrder() {
                         const left = Math.max(0, expiresAt - Date.now());
                         const sec = Math.ceil(left / 1000);
                         countdown.textContent = left ? ('اعتبار کد: ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')) : 'کد منقضی شده است؛ برای دریافت کد تازه، ورود مدیریت را دوباره آغاز کنید.';
-                        if (!left && verifyBtn) verifyBtn.disabled = true;
+                        if (!left) {
+                            if (verifyBtn) verifyBtn.disabled = true;
+                            finish(null);
+                        }
                     }
                     const timer = setInterval(updateCountdown, 1000);
 
@@ -2516,6 +2519,10 @@ async function submitProductOrder() {
                     input.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); verifyBtn.click(); } };
                     verifyBtn.onclick = function(e) {
                         e.preventDefault();
+                        if (Date.now() >= expiresAt) {
+                            finish(null);
+                            return;
+                        }
                         const code = String(input.value || '').replace(/\D/g, '').slice(0, 6);
                         if (!/^\d{6}$/.test(code)) {
                             if (otpError) { otpError.textContent = 'کد باید دقیقاً ۶ رقم باشد.'; otpError.style.display = 'block'; }
