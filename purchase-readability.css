@@ -62,3 +62,52 @@
 #kafeAdminPurchaseDetail button {
   opacity: 1 !important;
 }
+
+
+/* KAFE_NOTIFICATION_READABILITY_V1 — isolate notification sheet from app/theme text colors. */
+html body #userNotifSheet .user-notif-sheet-card,
+html body #userNotifSheet .user-notif-sheet-card * {
+  color: #1a1a1a !important;
+  -webkit-text-fill-color: #1a1a1a !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+html body #userNotifSheet .user-notif-sheet-card { background: #fffaf2 !important; }
+html body #userNotifSheet .user-notif-sheet-card > div:first-child strong {
+  color: #6b5210 !important;
+  -webkit-text-fill-color: #6b5210 !important;
+  font-weight: 800 !important;
+}
+html body #userNotifSheet .user-notif-item {
+  background: #ffffff !important;
+  color: #1a1a1a !important;
+  border: 1px solid rgba(0,0,0,.14) !important;
+  line-height: 1.8 !important;
+}
+html body #userNotifSheet .user-notif-item.unread {
+  border: 1px solid rgba(22,163,74,.7) !important;
+  box-shadow: inset 4px 0 0 #16a34a !important;
+}
+html body #userNotifSheet .user-notif-item > div:first-child {
+  color: #171717 !important;
+  -webkit-text-fill-color: #171717 !important;
+  font-size: .95rem !important;
+  font-weight: 600 !important;
+  line-height: 1.9 !important;
+}
+html body #userNotifSheet .user-notif-item > div:nth-child(2),
+html body #userNotifSheet .user-notif-item > div:nth-child(2) span {
+  color: #555555 !important;
+  -webkit-text-fill-color: #555555 !important;
+  font-size: .75rem !important;
+}
+html body #userNotifSheet .user-notif-item button {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  width: auto !important; min-width: 64px !important; min-height: 34px !important; height: auto !important;
+  padding: 6px 12px !important; margin: 0 !important;
+  border: 1px solid #8b6914 !important; border-radius: 9px !important;
+  background: #131c2e !important; color: #fffaf2 !important;
+  -webkit-text-fill-color: #fffaf2 !important; font: inherit !important;
+  font-size: .78rem !important; line-height: 1.4 !important; white-space: nowrap !important;
+}
+html body #userNotifSheet .user-notif-sheet-card button { opacity: 1 !important; }
