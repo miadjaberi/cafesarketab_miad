@@ -2390,11 +2390,12 @@ async function submitProductOrder() {
                     const p = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || 'null');
                     if (!p || !p.createdAt || !p.challengeId) return null;
 
-                    const age = Date.now() - Number(p.createdAt);
-                    if (age >= 5 * 60 * 1000) {
+                    const expiresAt = Number(p.expiresAt) || (Number(p.createdAt) + (Number(p.expiresIn) || 300) * 1000 - 10000);
+                    if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt) {
                         sessionStorage.removeItem(STORAGE_KEY);
-                        return null;
+                        return { expired: true };
                     }
+                    p.expiresAt = expiresAt;
                     return p;
                 } catch (_) {
                     return null;
@@ -2406,7 +2407,9 @@ async function submitProductOrder() {
                     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
                         challengeId: String(challengeId),
                         createdAt: Date.now(),
-                        expiresIn: Number(expiresIn) || 300
+                        expiresIn: Number(expiresIn) || 300,
+                        // کمی حاشیهٔ امن برای زمان ارسال تلگرام و تأخیر شبکه
+                        expiresAt: Date.now() + (Number(expiresIn) || 300) * 1000 - 10000
                     }));
                 } catch (_) {}
             }
@@ -2438,7 +2441,7 @@ async function submitProductOrder() {
                 return message;
             }
 
-            function openOtpModal(challengeId, expiresIn, initialError) {
+            function openOtpModal(challengeId, expiresAtValue, initialError) {
                 return new Promise(resolve => {
                     // Create the OTP dialog at runtime so it can never depend on
                     // a hidden/missing HTML fragment or a parent stacking context.
@@ -2470,15 +2473,18 @@ async function submitProductOrder() {
                     const countdown = document.getElementById('telegramOtpCountdown');
                     const otpError = document.getElementById('telegramOtpError');
                     let finished = false;
-                    const ttl = Math.max(1, Number(expiresIn) || 300);
-                    const expiresAt = Date.now() + ttl * 1000;
+                    const expiresAt = Number(expiresAtValue) || (Date.now() + 290000);
                     const oldOverflow = document.body.style.overflow;
                     const oldTouchAction = document.body.style.touchAction;
 
                     function updateCountdown() {
                         const left = Math.max(0, expiresAt - Date.now());
                         const sec = Math.ceil(left / 1000);
-                        countdown.textContent = left ? ('اعتبار کد: ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')) : 'کد منقضی شده است.';
+                        countdown.textContent = left ? ('اعتبار کد: ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')) : 'کد منقضی شده است؛ برای دریافت کد تازه، ورود مدیریت را دوباره آغاز کنید.';
+                        if (!left) {
+                            if (verifyBtn) verifyBtn.disabled = true;
+                            finish(null);
+                        }
                     }
                     const timer = setInterval(updateCountdown, 1000);
 
@@ -2513,6 +2519,10 @@ async function submitProductOrder() {
                     input.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); verifyBtn.click(); } };
                     verifyBtn.onclick = function(e) {
                         e.preventDefault();
+                        if (Date.now() >= expiresAt) {
+                            finish(null);
+                            return;
+                        }
                         const code = String(input.value || '').replace(/\D/g, '').slice(0, 6);
                         if (!/^\d{6}$/.test(code)) {
                             if (otpError) { otpError.textContent = 'کد باید دقیقاً ۶ رقم باشد.'; otpError.style.display = 'block'; }
@@ -2534,6 +2544,12 @@ async function submitProductOrder() {
 
             try {
                 let pending = getPending();
+
+                if (pending && pending.expired) {
+                    clearPending();
+                    showNotification('کد منقضی شد؛ برای دریافت کد تازه، ورود مدیریت را دوباره آغاز کنید.', 'error');
+                    return false;
+                }
 
                 if (!pending) {
                     const request = await invokeAdminTelegram({
@@ -2575,9 +2591,15 @@ async function submitProductOrder() {
 
                 let code = await openOtpModal(
                     pending.challengeId,
-                    pending.expiresIn || 300
+                    pending.expiresAt
                 );
-                if (code === null) return false;
+                if (code === null) {
+                    if (Date.now() >= pending.expiresAt) {
+                        clearPending();
+                        showNotification('کد منقضی شد؛ برای دریافت کد تازه، ورود مدیریت را دوباره آغاز کنید.', 'error');
+                    }
+                    return false;
+                }
 
                 let verify = null;
                 while (code !== null) {
@@ -2610,11 +2632,22 @@ async function submitProductOrder() {
                         return false;
                     }
 
+                    if (Date.now() >= pending.expiresAt) {
+                        clearPending();
+                        showNotification('کد منقضی شد؛ برای دریافت کد تازه، ورود مدیریت را دوباره آغاز کنید.', 'error');
+                        return false;
+                    }
+
                     code = await openOtpModal(
                         pending.challengeId,
-                        pending.expiresIn || 300,
-                        serverMessage || (responseStatus === 429 ? 'تعداد تلاش‌های کد تمام شد؛ کد تازه درخواست کنید.' : 'کد یا رمز اشتباه است.')
+                        pending.expiresAt,
+                        'کد ورود اشتباه است؛ دوباره تلاش کنید.'
                     );
+                    if (code === null && Date.now() >= pending.expiresAt) {
+                        clearPending();
+                        showNotification('کد منقضی شد؛ برای دریافت کد تازه، ورود مدیریت را دوباره آغاز کنید.', 'error');
+                        return false;
+                    }
                 }
                 if (code === null || !verify || !verify.data || verify.data.ok !== true) return false;
 
