@@ -6396,7 +6396,14 @@ async function submitProductOrder() {
       showNotification(mode === 'register' ? 'ثبت‌نام با موفقیت انجام شد.' : 'ورود با موفقیت انجام شد.');
     }catch(e){
       console.error('phone-pin-auth entry', e);
-      var authError = e && e.message ? e.message : 'خطای نامشخص';
+      var rawAuthMessage = String(e && (e.message || e) || '');
+      var isRequestTimeout = !!(e && e.name === 'AbortError');
+      var isNetworkFailure = /failed to fetch|networkerror|load failed|network request failed|fetch failed|connection.*(lost|closed|failed)/i.test(rawAuthMessage);
+      var authError = isRequestTimeout
+        ? 'پاسخ سرور بیش از حد طول کشید. لطفاً اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'
+        : (isNetworkFailure
+          ? 'اتصال اینترنت برقرار نیست یا ناپایدار است. پس از پایدار شدن اینترنت دوباره تلاش کنید.'
+          : (rawAuthMessage || 'خطای نامشخص'));
       setAuthFeedback(authError);
       showNotification(authError, 'error');
     }finally{
