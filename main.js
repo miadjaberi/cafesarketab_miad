@@ -2634,7 +2634,7 @@ async function submitProductOrder() {
                     code = await openOtpModal(
                         pending.challengeId,
                         pending.expiresAt,
-                        serverMessage || 'کد ورود اشتباه است؛ دوباره تلاش کنید.'
+                        'کد ورود اشتباه است؛ دوباره تلاش کنید.'
                     );
                     if (code === null && Date.now() >= pending.expiresAt) {
                         clearPending();
